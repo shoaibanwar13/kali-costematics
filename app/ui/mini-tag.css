@@ -1,0 +1,5 @@
+/* The "Mini" / "Set" label on a product card's picture (app/ui/mini-tag.tsx). Bottom corner at the start of the
+   line: the shade count and the badge hold the top corners, the wishlist heart the bottom end. Plum in both themes. */
+.mns-tag { position: absolute; inset-inline-start: 12px; bottom: 12px; z-index: 4; padding: 5px 9px; border-radius: 4px; background: #41152f; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 1.2; }
+.mns-tag--set { background: #171214; }
+[dir="rtl"] .mns-tag { letter-spacing: 0; }

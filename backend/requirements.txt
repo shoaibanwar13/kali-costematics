@@ -1,0 +1,19 @@
+fastapi==0.116.1
+uvicorn[standard]==0.35.0
+sqlalchemy==2.0.43
+alembic==1.16.5
+psycopg[binary]==3.3.2
+pydantic-settings==2.10.1
+email-validator==2.2.0
+python-multipart==0.0.20
+httpx==0.28.1
+# Verifies "Sign in with Google" ID tokens against Google's published keys (RS256 needs cryptography).
+PyJWT[crypto]==2.14.0
+# Prepares shopper photos for the AI try-on (orientation, size, JPEG).
+Pillow>=11,<13
+# Draws the QR codes for authenticity labels (pure Python).
+segno>=1.6,<2
+stripe==12.5.1
+pytest==8.4.1
+mcp>=1.12,<2
+anthropic==1.8.0

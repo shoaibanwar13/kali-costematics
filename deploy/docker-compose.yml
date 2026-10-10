@@ -1,0 +1,102 @@
+name: kali-store
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kali
+      POSTGRES_USER: kali
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - kali_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kali -d kali"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [private]
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file: ${DEPLOY_ENV_FILE:-.env.production}
+    environment:
+      DATABASE_URL: postgresql+psycopg://kali:${POSTGRES_PASSWORD}@db:5432/kali
+      ENVIRONMENT: production
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.production}
+      FRONTEND_ORIGINS: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env.production}
+      ALLOWED_HOSTS: "${APP_HOST:?Set APP_HOST in .env.production},${PREVIEW_HOST:-127.0.0.1},backend,localhost,127.0.0.1"
+      PUBLIC_URL: ${PUBLIC_ORIGIN}
+      MEDIA_DIR: /app/media
+      TRUSTED_PROXY_IPS: "*"
+    volumes:
+      - kali_media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [private]
+
+  frontend:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1
+    restart: unless-stopped
+    environment:
+      API_URL: http://backend:8000/api/v1
+      SITE_URL: ${PUBLIC_ORIGIN}
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [private]
+
+  gateway:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      APP_HOST: ${APP_HOST:?Set APP_HOST in .env.production}
+      PREVIEW_HOST: ${PREVIEW_HOST:-127.0.0.1}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - kali_caddy_data:/data
+      - kali_caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [private]
+
+networks:
+  private:
+
+volumes:
+  kali_postgres:
+  kali_media:
+  kali_caddy_data:
+  kali_caddy_config:

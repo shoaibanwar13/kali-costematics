@@ -1,0 +1,44 @@
+/* "My products" in the account and the freshness chip (app/ui/authenticity.tsx). Self-contained (aut-*); colours
+   come from the theme tokens in globals.css, so it follows light and dark mode. Logical properties for Arabic. */
+.aut-chip { padding: 4px 9px; border: 1px solid currentColor; display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
+[dir="rtl"] .aut-chip { letter-spacing: 0; }
+.aut-chip--fresh { color: var(--plum-text); background: var(--tint); }
+.aut-chip--soon { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.aut-chip--expired { color: var(--danger); background: rgba(229, 50, 85, .08); }
+
+.aut-art { width: 100px; height: 100px; flex: none; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line); background: var(--ivory); font-family: var(--serif); font-size: 40px; }
+.aut-art img { width: 100%; height: 100%; object-fit: cover; }
+
+.aut-intro { max-width: 640px; margin: -22px 0 30px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.aut-off { min-height: 30vh; }
+.aut-units { margin: 0 0 30px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.aut-unit { padding: 24px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 22px; align-items: start; }
+.aut-unit__main { display: grid; gap: 8px; justify-items: start; }
+.aut-unit__main p { margin: 0; }
+.aut-unit__status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+.aut-unit--expired .aut-unit__status > span:last-child { color: var(--danger); }
+.aut-unit h3 { margin: 0; font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.aut-unit h3 a:hover { color: var(--accent-text); }
+.aut-unit__meta { color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.aut-unit__useby { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.aut-unit__opened { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; }
+.aut-unit__opened small { color: var(--muted); font-size: 12px; }
+.aut-unit__actions { margin-top: 6px; display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; }
+.aut-unit__actions .text-link, .aut-edit .text-link { font-size: 10px; }
+.aut-confirm { display: inline-flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; font-size: 12px; }
+.aut-edit { width: 100%; max-width: 420px; margin-top: 6px; padding: 14px 16px; display: grid; gap: 10px; background: var(--ivory); }
+.aut-edit label { font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+[dir="rtl"] .aut-edit label { letter-spacing: 0; }
+.aut-edit input { width: 100%; max-width: 240px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 0; background: var(--paper); color: inherit; font: inherit; font-size: 15px; }
+.aut-edit input:focus { border-color: var(--lacquer); outline: 0; }
+.aut-edit__actions { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; }
+.aut-button { min-height: 40px; padding: 0 18px; border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.aut-button:disabled { opacity: .5; }
+[dir="rtl"] .aut-button { letter-spacing: 0; }
+.aut-unit .form-message { width: 100%; }
+
+@media (max-width: 560px) {
+  .aut-unit { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
+  .aut-art { width: 72px; height: 72px; font-size: 30px; }
+  .aut-unit h3 { font-size: 22px; }
+}

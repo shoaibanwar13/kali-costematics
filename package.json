@@ -1,0 +1,39 @@
+{
+  "name": "kali-cosmetics-ui-kit",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "dev:frontend": "next dev",
+    "dev:backend": "cd backend && python -m uvicorn app.main:app --reload --port 8000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.0.1",
+    "@types/jsbarcode": "^3.11.4",
+    "@types/leaflet": "^1.9.22",
+    "jsbarcode": "^3.12.3",
+    "jspdf": "^4.2.1",
+    "leaflet": "^1.9.4",
+    "next": "16.2.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "22.19.19",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.2.6",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  },
+  "type": "module",
+  "displayName": "Kali Cosmetics UI/UX Kit"
+}

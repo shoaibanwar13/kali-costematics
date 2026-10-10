@@ -1,0 +1,16 @@
+/* Entry points to the Skin Check on other pages (app/ui/skin-check-links.tsx): the Shade Passport page, skincare
+   product pages and the account overview. Self-contained (skl-*); colours come from the theme tokens. */
+.skl-card { margin: 40px 4vw 0; padding: 26px 28px; border: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px 30px; background: var(--tint); }
+.skl-card .eyebrow { margin-bottom: 10px; color: var(--accent-text); }
+.skl-card h2, .skl-card h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.1; letter-spacing: -.02em; }
+.skl-card p:not(.eyebrow) { max-width: 620px; margin: 0; color: var(--fg-soft); font-size: 13px; line-height: 1.55; }
+.skl-card--account { margin: 30px 0 0; }
+.skl-line { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.skl-line a { color: var(--ink); border-bottom: 1px solid; font-weight: 700; white-space: nowrap; }
+.skl-line a:hover { color: var(--accent-text); }
+
+@media (max-width: 760px) {
+  .skl-card { margin-inline: 16px; padding: 22px 20px; grid-template-columns: 1fr; }
+  .skl-card--account { margin-inline: 0; }
+  .skl-card .button { width: 100%; }
+}

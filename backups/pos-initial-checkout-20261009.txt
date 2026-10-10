@@ -1,0 +1,207 @@
+"use client";
+
+import JsBarcode from "jsbarcode";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { adminFetch, money, parseApiDate, useAction, useAdminQuery } from "../lib/adminApi";
+import type { AdminPageProps } from "../ui/AdminApp";
+import { Button, Card, EmptyState, ErrorBanner, FormError, PageHeader, Select } from "../ui/kit";
+
+type Branch = { id: number; name: string; active: boolean };
+type Item = { variant_id: number; product_name: string; variant_name: string; sku: string; barcode: string | null; price: number; branch_stock: number; image_url: string | null };
+type Line = { item: Item; quantity: number };
+type Quote = { branch_id: number; branch_name: string; total: number; total_cents: number; items: { variant_id: number; product_name: string; variant_name: string; quantity: number; unit_price: number; line_total: number }[] };
+type Receipt = { number: string; branch_id: number; branch_name: string; branch_address: string | null; payment_method: string; payment_reference: string | null; subtotal: number; total: number; tendered: number; change: number; created_at: string; items: { product_name: string; variant_name: string; sku: string; quantity: number; unit_price: number; line_total: number }[] };
+
+function paymentLabel(method: string) { return method === "card_terminal" ? "Card terminal" : method === "transfer" ? "Bank transfer" : "Cash"; }
+
+function receiptText(receipt: Receipt) {
+  return ["KALI COSMETICS", receipt.branch_name, receipt.branch_address, `${receipt.number} - ${parseApiDate(receipt.created_at).toLocaleString()}`,
+    ...receipt.items.map((item) => `${item.product_name} / ${item.variant_name} x ${item.quantity}: ${money(item.line_total)}`),
+    `Total: ${money(receipt.total)}`, `${paymentLabel(receipt.payment_method)} received: ${money(receipt.tendered)}`,
+    receipt.payment_reference ? `Payment reference: ${receipt.payment_reference}` : null,
+    receipt.payment_method === "cash" ? `Change: ${money(receipt.change)}` : "External payment confirmed by staff; not processed by Kali.",
+    "Thank you for shopping with Kali."].filter(Boolean).join("\n");
+}
+
+async function shareReceipt(receipt: Receipt) {
+  const text = receiptText(receipt);
+  if (navigator.share) { try { await navigator.share({ title: `Kali receipt ${receipt.number}`, text }); return; } catch (error) { if ((error as DOMException).name === "AbortError") return; } }
+  await navigator.clipboard.writeText(text);
+  window.alert("Receipt copied. You can paste it into a message or email.");
+}
+
+function printWindow(title: string): Window | null {
+  const popup = window.open("", "_blank", "width=520,height=740");
+  if (!popup) return null;
+  popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>body{font:14px Arial,sans-serif;color:#191316;margin:24px}h1{font:30px Georgia,serif;margin:0}small{color:#655}svg{max-width:100%}table{width:100%;border-collapse:collapse;margin:20px 0}td{padding:8px 0;border-bottom:1px solid #ddd}td:last-child{text-align:right}.total{font-size:18px;font-weight:bold}@media print{body{margin:8mm}}</style></head><body><main id="print-root"></main></body></html>');
+  popup.document.close();
+  popup.document.title = title;
+  return popup;
+}
+
+function addText(parent: HTMLElement, tag: string, value: string, className?: string) {
+  const node = parent.ownerDocument.createElement(tag);
+  node.textContent = value;
+  if (className) node.className = className;
+  parent.appendChild(node);
+  return node;
+}
+
+function printLabel(item: Item) {
+  if (!item.barcode) return;
+  const popup = printWindow(`${item.product_name} — ${item.variant_name}`);
+  if (!popup) return;
+  const root = popup.document.getElementById("print-root") as HTMLElement;
+  addText(root, "h1", "KALI");
+  addText(root, "p", `${item.product_name} · ${item.variant_name}`);
+  const svg = popup.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  root.appendChild(svg);
+  JsBarcode(svg, item.barcode, { format: "CODE128", width: 2, height: 65, margin: 8, displayValue: true });
+  addText(root, "p", `${item.sku} · ${money(item.price)}`);
+  popup.focus();
+  setTimeout(() => popup.print(), 250);
+}
+
+function printReceipt(receipt: Receipt) {
+  const popup = printWindow(receipt.number);
+  if (!popup) return;
+  const root = popup.document.getElementById("print-root") as HTMLElement;
+  addText(root, "h1", "KALI COSMETICS");
+  addText(root, "p", receipt.branch_name);
+  if (receipt.branch_address) addText(root, "p", receipt.branch_address);
+  addText(root, "small", `${receipt.number} · ${parseApiDate(receipt.created_at).toLocaleString()}`);
+  const table = popup.document.createElement("table");
+  for (const item of receipt.items) {
+    const row = table.insertRow();
+    addText(row.insertCell(), "span", `${item.product_name} · ${item.variant_name} × ${item.quantity}`);
+    addText(row.insertCell(), "span", money(item.line_total));
+  }
+  root.appendChild(table);
+  addText(root, "p", `Total: ${money(receipt.total)}`, "total");
+  addText(root, "p", `${paymentLabel(receipt.payment_method)} received: ${money(receipt.tendered)}`);
+  if (receipt.payment_reference) addText(root, "p", `Payment reference: ${receipt.payment_reference}`);
+  if (receipt.change) addText(root, "p", `Change: ${money(receipt.change)}`);
+  if (receipt.payment_method !== "cash") addText(root, "small", "External payment confirmed by staff; not processed by Kali.");
+  addText(root, "small", "Thank you for shopping with Kali.");
+  popup.focus();
+  setTimeout(() => popup.print(), 250);
+}
+
+export default function PosPage({ access }: AdminPageProps) {
+  const branches = useAdminQuery("pos-branches", () => adminFetch<Branch[]>("/admin/branches"));
+  const [branchId, setBranchId] = useState<number | null>(null);
+  const branch = branchId ?? branches.data?.find((entry) => entry.active)?.id ?? null;
+  const [code, setCode] = useState("");
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<Line[]>([]);
+  const [payment, setPayment] = useState<"cash" | "card_terminal" | "transfer">("cash");
+  const [tendered, setTendered] = useState("");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [quote, setQuote] = useState<{ signature: string; data: Quote } | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID().replaceAll("-", ""));
+  const input = useRef<HTMLInputElement>(null);
+  const lookup = useAction();
+  const review = useAction();
+  const sale = useAction();
+  const results = useAdminQuery(branch && search.trim() ? `pos-search:${branch}:${search.trim()}` : null,
+    () => adminFetch<Item[]>("/admin/pos/search", { query: { branch_id: branch, q: search.trim() } }));
+  const recent = useAdminQuery(branch ? `pos-recent:${branch}` : null,
+    () => adminFetch<Receipt[]>("/admin/pos/sales", { query: { branch_id: branch, limit: 10 } }));
+
+  useEffect(() => { input.current?.focus(); }, [branch]);
+  const signature = JSON.stringify([branch, lines.map((line) => [line.item.variant_id, line.quantity]).sort((a, b) => Number(a[0]) - Number(b[0]))]);
+  const currentQuote = quote?.signature === signature ? quote.data : null;
+  const changeLines = (update: (current: Line[]) => Line[]) => {
+    setQuote(null);
+    setRequestKey(crypto.randomUUID().replaceAll("-", ""));
+    setLines(update);
+  };
+  const add = (item: Item) => {
+    lookup.setError(null);
+    if (!item.branch_stock) return lookup.setError(`${item.product_name} · ${item.variant_name} is out of stock at this branch.`);
+    changeLines((current) => {
+      const existing = current.find((line) => line.item.variant_id === item.variant_id);
+      if (existing && existing.quantity >= item.branch_stock) {
+        lookup.setError(`Only ${item.branch_stock} available at this branch.`);
+        return current;
+      }
+      return existing ? current.map((line) => line.item.variant_id === item.variant_id ? { ...line, quantity: line.quantity + 1 } : line)
+        : [...current, { item, quantity: 1 }];
+    });
+    setCode("");
+    input.current?.focus();
+  };
+  const scan = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!branch || !code.trim()) return;
+    const found = await lookup.run(() => adminFetch<Item>("/admin/pos/lookup", { query: { branch_id: branch, code: code.trim() } }));
+    if (found) add(found);
+  };
+  const estimate = lines.reduce((sum, line) => sum + Math.round(line.item.price * 100) * line.quantity, 0) / 100;
+  const reviewBill = async () => {
+    if (!branch || !lines.length) return;
+    const capturedSignature = signature;
+    const result = await review.run(() => adminFetch<Quote>("/admin/pos/quote", { method: "POST", json: {
+      branch_id: branch, items: lines.map((line) => ({ variant_id: line.item.variant_id, quantity: line.quantity })),
+    } }));
+    if (result) setQuote({ signature: capturedSignature, data: result });
+  };
+  const complete = async () => {
+    if (!branch || !lines.length || !currentQuote || sale.busy) return;
+    if (payment !== "cash" && !window.confirm(`Confirm ${money(currentQuote.total)} has been received by ${paymentLabel(payment).toLowerCase()}. Kali will only record this payment; it will not process it.`)) return;
+    const result = await sale.run(() => adminFetch<Receipt>("/admin/pos/sales", {
+      method: "POST", json: { branch_id: branch, request_key: requestKey, payment_method: payment,
+        expected_total_cents: currentQuote.total_cents, payment_confirmed: payment !== "cash",
+        payment_reference: payment === "cash" ? null : paymentReference.trim() || null,
+        tendered: payment === "cash" ? Number(tendered) : null,
+        items: lines.map((line) => ({ variant_id: line.item.variant_id, quantity: line.quantity })) },
+    }));
+    if (result) {
+      setReceipt(result); setLines([]); setQuote(null); setTendered(""); setPaymentReference(""); setRequestKey(crypto.randomUUID().replaceAll("-", ""));
+      recent.reload(); results.reload(); input.current?.focus();
+    }
+  };
+
+  return <div className="adm-pos-page">
+    <PageHeader eyebrow="Store · Counter" title="Point of sale" />
+    <p className="adm-muted">Scan a variant label with a USB/Bluetooth scanner, or enter its barcode/SKU and press Enter. Review the server-priced bill before taking payment.</p>
+    <ErrorBanner error={branches.error} onRetry={branches.reload} />
+    <div className="adm-pos-grid">
+      <div className="adm-pos-column">
+        <Card title="Find items">
+          <Select label="Selling branch" value={String(branch ?? "")} onChange={(event) => { setBranchId(Number(event.target.value)); setLines([]); setQuote(null); setReceipt(null); setRequestKey(crypto.randomUUID().replaceAll("-", "")); }} options={(branches.data ?? []).filter((entry) => entry.active).map((entry) => ({ value: String(entry.id), label: entry.name }))} />
+          <form onSubmit={scan} className="adm-pos-scan">
+            <label htmlFor="pos-code">Barcode or SKU</label>
+            <div className="adm-pos-inline"><input ref={input} id="pos-code" className="adm-input" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan, then Enter" /><Button variant="primary" type="submit" busy={lookup.busy} disabled={!branch}>Add</Button></div>
+          </form>
+          <FormError message={lookup.error} />
+          <label htmlFor="pos-search" className="adm-pos-label">Damaged label? Search name, shade, SKU or barcode</label>
+          <input id="pos-search" className="adm-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Start typing a product or shade" />
+          <ErrorBanner error={results.error} onRetry={results.reload} />
+          {search.trim() && <div className="adm-pos-results">{(results.data ?? []).map((item) => <div key={item.variant_id} className="adm-pos-result">
+            <div><strong>{item.product_name}</strong><br /><span className="adm-muted">{item.variant_name} · {item.sku} · {item.branch_stock} in stock · {money(item.price)}</span></div>
+            <span className="adm-page-actions"><Button size="sm" onClick={() => printLabel(item)} disabled={!item.barcode}>Label</Button><Button size="sm" variant="primary" onClick={() => add(item)} disabled={!item.branch_stock}>Add</Button></span>
+          </div>)}{!results.loading && !results.data?.length && <p className="adm-muted">No matching active variants.</p>}</div>}
+        </Card>
+        <Card title="Recent counter receipts"><div className="adm-pos-results">{(recent.data ?? []).map((row) => <div key={row.number} className="adm-pos-result"><div><strong>{row.number}</strong><br /><span className="adm-muted">{parseApiDate(row.created_at).toLocaleString()} · {money(row.total)}</span></div><span className="adm-page-actions"><Button size="sm" onClick={() => printReceipt(row)}>Print</Button><Button size="sm" onClick={() => void shareReceipt(row)}>Share</Button></span></div>)}{!recent.loading && !recent.data?.length && <p className="adm-muted">No counter sales at this branch yet.</p>}</div></Card>
+      </div>
+      <div className="adm-pos-column">
+        <Card title="Current bill">
+          {!lines.length ? <EmptyState title="Ready to scan" body="Scan an item or find it by name or SKU." /> : <div className="adm-pos-results">{lines.map((line) => <div key={line.item.variant_id} className="adm-pos-result"><div><strong>{line.item.product_name}</strong><br /><span className="adm-muted">{line.item.variant_name} · {money(line.item.price)} estimated each</span></div><span className="adm-page-actions"><Button size="sm" onClick={() => changeLines((current) => current.map((row) => row.item.variant_id === line.item.variant_id ? { ...row, quantity: row.quantity - 1 } : row).filter((row) => row.quantity > 0))}>−</Button><strong>{line.quantity}</strong><Button size="sm" onClick={() => add(line.item)} disabled={line.quantity >= line.item.branch_stock}>+</Button><Button size="sm" variant="ghost" onClick={() => changeLines((current) => current.filter((row) => row.item.variant_id !== line.item.variant_id))}>Remove</Button></span></div>)}</div>}
+          <div className="adm-pos-total"><span>{currentQuote ? "Server total" : "Estimated total"}</span><strong>{money(currentQuote?.total ?? estimate)}</strong></div>
+          <Button onClick={() => void reviewBill()} busy={review.busy} disabled={!lines.length || !branch}>Review server total and stock</Button>
+          <FormError message={review.error} />
+          {currentQuote && <div className="adm-pos-results"><p className="adm-muted">Confirmed bill for {currentQuote.branch_name}. Check quantities and prices before collecting payment.</p>{currentQuote.items.map((item) => <div key={item.variant_id} className="adm-pos-result"><span>{item.product_name} / {item.variant_name} x {item.quantity}</span><strong>{money(item.line_total)}</strong></div>)}</div>}
+          <Select label="Payment recorded" value={payment} onChange={(event) => setPayment(event.target.value as typeof payment)} options={[{ value: "cash", label: "Cash" }, { value: "card_terminal", label: "Card (external terminal)" }, { value: "transfer", label: "Bank transfer" }]} />
+          {payment === "cash" ? <div className="adm-field"><label htmlFor="pos-tendered">Cash received</label><input id="pos-tendered" className="adm-input" type="number" min={0} step="0.01" inputMode="decimal" value={tendered} onChange={(event) => setTendered(event.target.value)} />{currentQuote && Number(tendered) >= currentQuote.total && <span className="adm-field-hint">Change: {money(Number(tendered) - currentQuote.total)}</span>}</div> : <div className="adm-field"><label htmlFor="pos-reference">Terminal or transfer reference (optional)</label><input id="pos-reference" className="adm-input" maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} /><span className="adm-field-hint">Confirm receipt outside Kali before recording this sale.</span></div>}
+          <p className="adm-muted">No tax or discount is added in this first counter checkout. Kali does not process terminal or transfer payments.</p>
+          <FormError message={sale.error} />
+          <Button variant="primary" onClick={complete} busy={sale.busy} disabled={!currentQuote || !branch || (payment === "cash" && !(Number(tendered) >= currentQuote.total))}>Complete sale</Button>
+        </Card>
+        {receipt && <Card title="Sale saved"><p><strong>{receipt.number}</strong> · {receipt.branch_name} · {money(receipt.total)}</p><span className="adm-page-actions"><Button variant="primary" onClick={() => printReceipt(receipt)}>Print receipt</Button><Button onClick={() => void shareReceipt(receipt)}>Share receipt</Button></span></Card>}
+      </div>
+    </div>
+    {!access.is_admin && <p className="adm-muted">Your branch access and counter permissions are set by the owner.</p>}
+  </div>;
+}

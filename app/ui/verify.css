@@ -1,0 +1,109 @@
+/* The authenticity check, /verify and /verify/{code} (app/ui/verify.tsx). A page of its own, outside the
+   storefront shell: a slim bar, then the answer. Self-contained (vfy-*); colours come from the theme tokens in
+   globals.css, so it follows light and dark mode. Logical properties, so it mirrors in Arabic. Phone first. */
+.vfy-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+.vfy-head { min-height: 60px; padding: 8px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.vfy-head .wordmark { font-size: 22px; }
+.vfy-head .wordmark span { margin-top: 7px; font-size: 5px; }
+.vfy-head .brand-mark { height: 38px; }
+.vfy-page { width: min(720px, 100%); margin: 0 auto; padding: 22px 20px 48px; flex: 1; display: grid; align-content: start; gap: 18px; }
+.vfy-page p { margin: 0; }
+
+/* The answer */
+.vfy-answer { padding: 22px 20px; border: 1px solid var(--line); border-inline-start-width: 5px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.vfy-answer > div { display: grid; gap: 10px; }
+.vfy-answer h1, .vfy-entry h1 { margin: 0; font-family: var(--serif); font-size: clamp(30px, 7vw, 46px); font-weight: 400; line-height: 1.02; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.vfy-answer p { font-size: 15px; line-height: 1.55; }
+.vfy-page .vfy-answer__eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .14em; line-height: 1.5; text-transform: uppercase; overflow-wrap: anywhere; }
+[dir="rtl"] .vfy-page .vfy-answer__eyebrow { letter-spacing: 0; }
+.vfy-mark { flex: none; }
+.vfy-answer--ok { border-color: var(--plum-text); background: var(--tint); }
+.vfy-answer--ok .vfy-mark, .vfy-answer--ok .vfy-answer__eyebrow { color: var(--plum-text); }
+.vfy-answer--warn, .vfy-answer--bad { border-color: var(--lacquer); background: rgba(229, 50, 85, .07); }
+.vfy-answer--warn .vfy-mark, .vfy-answer--bad .vfy-mark, .vfy-answer--warn .vfy-answer__eyebrow, .vfy-answer--bad .vfy-answer__eyebrow { color: var(--danger); }
+.vfy-answer--quiet .vfy-mark { color: var(--muted); }
+.vfy-answer--checking { align-items: center; }
+.vfy-spinner { width: 36px; height: 36px; border: 2px solid var(--track); border-top-color: var(--ink); border-radius: 50%; animation: vfy-spin .8s linear infinite; }
+@keyframes vfy-spin { to { transform: rotate(360deg); } }
+.vfy-actions { margin-top: 6px; display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; }
+.vfy-link { padding: 0 0 2px; border: 0; border-bottom: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.vfy-link:hover { color: var(--accent-text); }
+.vfy-page .vfy-muted { color: var(--muted); font-size: 12px; line-height: 1.55; }
+.vfy-page .vfy-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; line-height: 1.4; text-transform: uppercase; }
+[dir="rtl"] .vfy-page .vfy-label { letter-spacing: 0; }
+
+/* Past its best-before date: said plainly, right under the answer */
+.vfy-expired { padding: 14px 16px; border: 1px solid var(--lacquer); display: grid; gap: 4px; background: rgba(229, 50, 85, .07); color: var(--danger); font-size: 14px; line-height: 1.5; }
+.vfy-expired b { font-size: 15px; }
+
+/* What the code was issued for */
+.vfy-unit, .vfy-checks, .vfy-keep, .vfy-report, .vfy-what { padding: 20px; border: 1px solid var(--line); display: grid; gap: 14px; }
+.vfy-unit__product { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
+.vfy-unit__art { width: 96px; height: 96px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line); background: var(--ivory); font-family: var(--serif); font-size: 40px; }
+.vfy-unit__art img { width: 100%; height: 100%; object-fit: cover; }
+.vfy-unit__product > div { display: grid; gap: 6px; justify-items: start; }
+.vfy-unit h2 { margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.vfy-unit__product p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.vfy-unit__swatch { width: 12px; height: 12px; margin-inline-end: 6px; display: inline-block; border: 1px solid var(--line); border-radius: 50%; vertical-align: -1px; }
+.vfy-facts { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 20px; }
+.vfy-facts div { display: grid; gap: 4px; align-content: start; }
+.vfy-facts dt { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+[dir="rtl"] .vfy-facts dt { letter-spacing: 0; }
+.vfy-facts dd { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.vfy-facts__late { color: var(--danger); }
+
+/* Checks of this code */
+.vfy-checks { gap: 8px; }
+.vfy-checks p { font-size: 14px; line-height: 1.55; }
+.vfy-page .vfy-checks__lead { font-family: var(--serif); font-size: 21px; line-height: 1.25; }
+.vfy-checks--first { border-color: var(--plum-text); }
+.vfy-checks:not(.vfy-checks--first) { border-color: var(--lacquer); }
+
+/* Add to my products, the report form and the entry form */
+.vfy-keep h2, .vfy-report h2, .vfy-what h2 { margin: 0; font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.15; letter-spacing: -.02em; }
+.vfy-keep p, .vfy-report p, .vfy-what li, .vfy-entry > p { font-size: 14px; line-height: 1.6; }
+.vfy-keep form, .vfy-report form { display: grid; gap: 14px; justify-items: start; }
+.vfy-keep__done { font-weight: 700; }
+.vfy-fresh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vfy-field { width: 100%; display: grid; gap: 7px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+[dir="rtl"] .vfy-field { letter-spacing: 0; }
+.vfy-field input, .vfy-field textarea, .vfy-code { width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.vfy-field input[type="date"] { max-width: 240px; }
+.vfy-field textarea { resize: vertical; }
+.vfy-field input:focus, .vfy-field textarea:focus, .vfy-code:focus { border-color: var(--lacquer); }
+.vfy-field input:focus-visible, .vfy-field textarea:focus-visible, .vfy-code:focus-visible, .vfy-link:focus-visible, .vfy-report__toggle:focus-visible { outline: 3px solid var(--lacquer); outline-offset: 2px; }
+.vfy-report__who { width: 100%; display: grid; gap: 14px; }
+.vfy-report__toggle { width: 100%; padding: 0; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.vfy-report .form-message, .vfy-keep .form-message, .vfy-entry .form-message { width: 100%; margin: 0; }
+.vfy-entry { padding: 8px 0 4px; display: grid; gap: 14px; }
+.vfy-entry form { margin-top: 6px; display: grid; gap: 10px; }
+.vfy-entry__row { display: grid; gap: 10px; }
+.vfy-code { min-height: 56px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.vfy-code::placeholder { font-weight: 400; opacity: .45; }
+.vfy-what ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 8px; }
+.vfy-more { padding-top: 4px; }
+.vfy-shell .button { justify-content: center; gap: 14px; }
+
+.vfy-foot { padding: 18px 20px 26px; border-top: 1px solid var(--line); display: grid; gap: 12px; justify-items: center; color: var(--muted); font-size: 11px; line-height: 1.5; text-align: center; }
+.vfy-foot p { max-width: 520px; margin: 0; }
+.vfy-foot nav { display: flex; gap: 8px 20px; flex-wrap: wrap; justify-content: center; }
+.vfy-foot a { border-bottom: 1px solid; font-weight: 700; }
+
+@media (min-width: 620px) {
+  .vfy-head { padding-inline: 32px; }
+  .vfy-page { padding: 40px 24px 70px; gap: 22px; }
+  .vfy-answer { padding: 30px 28px; gap: 22px; }
+  .vfy-unit, .vfy-checks, .vfy-keep, .vfy-report, .vfy-what { padding: 26px 28px; }
+  .vfy-entry__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .vfy-report__who { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 400px) {
+  .vfy-answer { grid-template-columns: 1fr; gap: 10px; }
+  .vfy-mark { width: 36px; height: 36px; }
+  .vfy-unit__product { grid-template-columns: 76px minmax(0, 1fr); }
+  .vfy-unit__art { width: 76px; height: 76px; }
+  .vfy-shell .button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vfy-spinner { animation-duration: 2.4s; }
+}

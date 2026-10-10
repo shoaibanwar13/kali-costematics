@@ -1,0 +1,87 @@
+/* AI try-on dialog for bags and jewellery (app/ui/ai-tryon.tsx). Self-contained (aito-*); colours come from the
+   theme tokens in globals.css, so it follows light and dark mode. The stage stays dark in both. */
+.aito-overlay { position: fixed; inset: 0; z-index: 88; display: grid; place-items: center; padding: 24px; background: rgba(23, 10, 18, .72); animation: aito-fade .2s ease both; }
+.aito { width: min(980px, 100%); max-height: min(92dvh, 780px); display: flex; flex-direction: column; overflow: hidden; background: var(--paper); color: var(--ink); text-align: start; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+
+.aito__head { padding: 22px 26px 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--line); }
+.aito__head .eyebrow { margin: 0 0 8px; color: var(--accent-text); font-size: 10px; }
+.aito__head h2 { margin: 0; font-family: var(--serif); font-size: clamp(24px, 2.6vw, 34px); font-weight: 400; line-height: 1.04; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.aito__option { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.aito__close { flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); font-size: 22px; line-height: 1; transition: background .2s, color .2s; }
+.aito__close:hover { background: var(--ink); color: var(--on-ink); }
+
+.aito__body { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+
+/* The picture: the chosen photo, the wait, the result, or (signed out, limit reached) the piece itself */
+.aito__stage { position: relative; min-height: 480px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 20%, #3a1a2a 0%, #140a10 70%); color: #fff; }
+.aito__picture { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.aito__picture--product { object-fit: cover; }
+.aito__empty { position: absolute; inset: 18px; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 14px; border: 1px dashed rgba(255, 255, 255, .34); color: rgba(255, 255, 255, .76); text-align: center; }
+.aito__empty svg { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: .8; }
+.aito__empty p { margin: 0; font-size: 13px; line-height: 1.5; }
+.aito__piece { position: absolute; inset-inline-start: 16px; bottom: 16px; width: 76px; height: 76px; overflow: hidden; border: 2px solid #fff; background: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, .32); }
+.aito__piece img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.aito__stage--result .aito__piece { display: none; }
+.aito__veil { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: rgba(20, 10, 16, .46); }
+.aito__veil:before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgba(255, 255, 255, .22) 50%, transparent 68%); transform: translateX(-100%); animation: aito-sweep 1.9s ease-in-out infinite; }
+.aito__spinner { position: relative; width: 40px; height: 40px; border: 2px solid rgba(255, 255, 255, .26); border-top-color: #fff; border-radius: 50%; animation: aito-spin .9s linear infinite; }
+.aito__badge { position: absolute; top: 14px; inset-inline-start: 14px; padding: 6px 10px; background: rgba(23, 18, 20, .72); color: #fff; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; backdrop-filter: blur(6px); }
+.aito__compare { position: absolute; left: 50%; bottom: 16px; display: flex; padding: 3px; border-radius: 999px; background: rgba(23, 18, 20, .72); transform: translateX(-50%); backdrop-filter: blur(8px); }
+.aito__compare button { min-height: 36px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.aito__compare button[aria-pressed="true"] { background: #fff; color: #171214; }
+.aito__compare button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The controls */
+.aito__panel { min-height: 0; padding: 26px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.aito__compose, .aito__message { display: grid; gap: 16px; align-content: start; }
+.aito__panel .state-block { padding: 40px 0; }
+.aito__intro { margin: 0; font-size: 15px; line-height: 1.55; }
+.aito__tip { padding: 14px 16px; border-inline-start: 3px solid var(--plum-text); background: var(--tint); }
+.aito__tip b { display: block; margin-bottom: 6px; color: var(--plum-text); font-size: 9px; letter-spacing: .14em; }
+.aito__tip p { margin: 0; font-size: 13px; line-height: 1.5; }
+.aito__pick, .aito__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.aito__action { min-height: 44px; padding: 0 16px; flex: 1 1 auto; border: 1px solid var(--ink); background: transparent; color: var(--ink); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; transition: background .2s, color .2s; }
+.aito__action:hover:not(:disabled) { background: var(--ink); color: var(--on-ink); }
+/* A second way in on phones and tablets: straight to the camera. */
+.aito__action--camera { display: none; }
+@media (pointer: coarse) {
+  .aito__action--camera { display: inline-block; }
+}
+.aito__consent { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; color: var(--fg-soft); font-size: 12px; line-height: 1.55; cursor: pointer; }
+.aito__consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--lacquer); }
+.aito__left { margin: 0; color: var(--muted); font-size: 11px; text-align: center; }
+.aito__message h3 { margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+.aito__message > p:not(.form-message):not(.aito__left) { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.aito__message > .form-message { margin: 0; }
+.aito__message > .text-link { justify-self: start; }
+.aito__message--working h3 { min-height: 2.2em; }
+.aito__bar { height: 4px; overflow: hidden; background: var(--track); }
+.aito__bar span { display: block; height: 100%; background: var(--lacquer); transition: width 1s linear; }
+.aito__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.aito__note { margin: 0; color: var(--plum-text); font-size: 12px; line-height: 1.5; }
+.aito__note:empty { display: none; }
+
+[dir="rtl"] .aito__action, [dir="rtl"] .aito__tip b, [dir="rtl"] .aito__badge, [dir="rtl"] .aito__compare button { letter-spacing: 0; }
+
+@media (max-width: 760px) {
+  /* A full-screen sheet: the picture on top, the controls scrolling under it. */
+  .aito-overlay { padding: 0; place-items: stretch; }
+  .aito { width: 100%; height: 100dvh; max-height: none; }
+  .aito__head { padding: 14px 16px; }
+  .aito__body { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .aito__stage { flex: none; min-height: 0; height: min(46dvh, 430px); }
+  /* Before a photo is chosen the frame is shorter, so the consent and the Create button are in view. */
+  .aito__stage--empty { height: min(30dvh, 270px); }
+  .aito__stage--empty .aito__empty svg { width: 56px; height: 56px; }
+  .aito__panel { flex: none; padding: 20px 16px 28px; overflow: visible; }
+  .aito__message h3 { font-size: 24px; }
+  .aito__piece { width: 60px; height: 60px; inset-inline-start: 12px; bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aito-overlay, .aito__veil:before { animation: none; }
+  .aito__spinner { animation-duration: 2.4s; }
+  .aito__bar span, .aito__action, .aito__close { transition: none; }
+}
+@keyframes aito-fade { from { opacity: 0; } }
+@keyframes aito-spin { to { transform: rotate(360deg); } }
+@keyframes aito-sweep { to { transform: translateX(100%); } }

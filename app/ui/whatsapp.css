@@ -1,0 +1,51 @@
+/* WhatsApp chat links and the checkout opt-in (app/ui/whatsapp.tsx). Self-contained (wac-*); colours come from the
+   theme tokens in globals.css, so it follows light and dark mode. Logical properties, so it mirrors in Arabic. */
+.wac-icon { display: inline-block; flex: none; vertical-align: -3px; }
+.wac-link { width: fit-content; display: inline-flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid currentColor; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.wac-link:hover { color: var(--accent-text); }
+[dir="rtl"] .wac-link { letter-spacing: 0; }
+
+/* Product page: one quiet line under the buy button. */
+.wac-line { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.wac-line .wac-icon { margin-inline-end: 4px; color: var(--ink); }
+.wac-line__link { color: var(--ink); border-bottom: 1px solid; font-weight: 700; white-space: nowrap; }
+.wac-line__link:hover { color: var(--accent-text); }
+
+/* Contact page: a row in the list of ways to reach the store (the list styles its rows). */
+.wac-contact b { display: inline-flex; align-items: center; gap: 10px; }
+
+/* Footer: reads like the other links in its column, with the bubble in front. */
+.wac-footer { display: inline-flex; align-items: center; gap: 7px; }
+.wac-footer .wac-icon { width: 14px; height: 14px; }
+
+/* Order confirmation and order detail */
+.wac-link--order { margin-top: 6px; }
+.wac-order { margin: 0 0 22px; font-size: 13px; line-height: 1.6; }
+.wac-order__label { font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-inline-end: 6px; }
+.wac-order__note { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+[dir="rtl"] .wac-order__label { letter-spacing: 0; }
+.wac-order--detail { margin: 26px 0 0; }
+
+/* Checkout: the opt-in sits right under the phone field it needs (it reads like the form's other tick boxes). */
+.wac-optin { margin-top: -6px; }
+
+/* The floating button: bottom corner at the end of the line. Below the bag drawer (70), the advisor panel (75)
+   and toasts (90); above page content. Stacked: lifted to stand above the "Ask Kali" launcher (48px tall). */
+.wac-float { position: fixed; inset-inline-end: 24px; bottom: 24px; z-index: 55; min-height: 48px; padding: 0 18px; border: 1px solid var(--ink); display: inline-flex; align-items: center; gap: 10px; background: var(--paper); color: var(--ink); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 12px 28px rgba(23, 18, 20, .16); transition: background .2s, color .2s; }
+.wac-float:hover { background: var(--ink); color: var(--on-ink); }
+.wac-float:focus-visible { outline: 3px solid var(--lacquer); outline-offset: 3px; }
+.wac-float--stacked { bottom: 84px; }
+[dir="rtl"] .wac-float { letter-spacing: 0; }
+
+@media (max-width: 760px) {
+  /* Phones: the bubble alone, so it never crowds the page; its name stays for screen readers. */
+  .wac-float { inset-inline-end: 16px; bottom: 16px; width: 48px; padding: 0; justify-content: center; }
+  .wac-float--stacked { bottom: 74px; }
+  .wac-float__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wac-float { transition: none; }
+}
+@media print {
+  .wac-float { display: none; }
+}
