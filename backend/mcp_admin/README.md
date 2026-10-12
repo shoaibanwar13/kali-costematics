@@ -33,12 +33,16 @@ the same OAuth sign-in other connectors have (`auth.py`):
 - **Staying connected:** access lasts an hour and renews itself for 30 days. At each renewal the store is asked
   again, so switching a staff account off, or removing its role, ends the connection (and the very next tool
   call already fails).
-- **Which apps:** clients register themselves, but only if they send people back to a host in
-  `KALI_MCP_REDIRECT_HOSTS` (default: claude.ai, claude.com, and this computer).
+- **Which apps:** any assistant or agent. Clients register themselves and may return to any https address, to an
+  installed app's own link (`cursor://`, `vscode://`...), or to this computer. Asking gets an app nothing by itself:
+  someone with an admin or staff account still signs in on the store's page, which names the app and where it
+  returns to, and shows a caution when it is not Claude or ChatGPT. Set `KALI_MCP_REDIRECT_HOSTS` to a
+  comma-separated list of hosts to limit which apps may ask; a refused app is named in the service's log.
 
 In production it is the `mcp` service in `docker-compose.yml`, published by the gateway at `{PUBLIC_ORIGIN}/mcp`.
-In claude.ai: Settings > Connectors > Add custom connector, and enter that address. A sign-in page opens; sign in
-with an admin or staff account.
+In claude.ai: Settings > Connectors > Add custom connector, and enter that address. In ChatGPT: add it as a custom
+connector (app) with the same address and OAuth as the authentication. Any other agent that supports remote MCP
+servers with OAuth works the same way. A sign-in page opens; sign in with an admin or staff account.
 
 To end every connection at once, stop the service and delete its volume (`kali_mcp`); people then connect again.
 
@@ -53,7 +57,7 @@ To end every connection at once, stop the service and delete its volume (`kali_m
 | `KALI_MCP_PUBLIC_URL` | | The https address of the server. Setting it switches sign-in on |
 | `KALI_MCP_SECRET_KEY` | `SECRET_KEY` from `backend/.env` | The store's signing key, to act as the signed-in person |
 | `KALI_MCP_AUTH_DB` | `backend/mcp_auth.db` | Registered clients and sign-ins (tokens stored as hashes) |
-| `KALI_MCP_REDIRECT_HOSTS` | `claude.ai,claude.com,localhost,127.0.0.1` | Where a client may send people back to |
+| `KALI_MCP_REDIRECT_HOSTS` | `*` (any app) | Hosts a client may send people back to, comma-separated, to limit which apps may ask |
 
 ## Tools (53)
 

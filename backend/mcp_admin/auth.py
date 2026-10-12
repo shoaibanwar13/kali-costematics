@@ -9,15 +9,19 @@ short-lived token for *that* person, so the API applies their role's permissions
 deactivated account or a removed role stops working at the next call. The connector's own tokens are random
 strings kept only as hashes; they carry no power outside this server.
 
-Clients register themselves (dynamic client registration, as claude.ai expects), but only with redirect addresses
-on the allowed hosts, so a made-up client cannot have a sign-in sent to its own site.
+Any assistant or agent may ask to connect: clients register themselves (dynamic client registration), as Claude,
+ChatGPT and others expect. That is safe because asking gets an app nothing: a person with an admin or staff account
+still has to sign in on this server's own page, which names the app and where it will return to, and warns when
+that is not one of the well-known assistants. `KALI_MCP_REDIRECT_HOSTS` can limit which apps may ask.
 """
 import base64
 import hashlib
 import hmac
 import html
 import json
+import logging
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -41,6 +45,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 from .client import AdminAPI
 from .config import MCPSettings
 
+log = logging.getLogger("mcp_admin.auth")
 LOGIN_PATH = "/mcp-auth/login"
 HEALTH_PATH = "/mcp-auth/health"
 PENDING_SECONDS = 600       # how long a sign-in page stays valid
@@ -49,6 +54,11 @@ API_TOKEN_SECONDS = 600     # the store token minted for each tool call
 MAX_CLIENTS = 500
 FAILURES_ALLOWED = 8        # wrong passwords per address or email, per window
 FAILURE_WINDOW = 900
+
+# Named plainly on the sign-in page; anything else gets a caution beside it.
+KNOWN_HOSTS = {"claude.ai", "claude.com", "chatgpt.com", "platform.openai.com", "localhost", "127.0.0.1"}
+# A return address must be a real destination, never something a browser would run or read from disk.
+BLOCKED_SCHEMES = {"javascript", "data", "file", "vbscript", "blob", "about", "ftp", "ws", "wss"}
 
 SCHEMA = """
 create table if not exists clients (client_id text primary key, data text not null, created_at integer not null);
@@ -131,15 +141,23 @@ class KaliOAuthProvider(OAuthAuthorizationServerProvider[KaliAuthorizationCode, 
 
     def redirect_allowed(self, uri: str) -> bool:
         parsed = urlparse(str(uri))
-        host = (parsed.hostname or "").lower()
-        if host not in self.hosts: return False
-        # Plain http is only for a client on the same computer (Claude Code, Claude Desktop).
-        return parsed.scheme == "https" or (parsed.scheme == "http" and host in ("localhost", "127.0.0.1"))
+        scheme, host = parsed.scheme.lower(), (parsed.hostname or "").lower()
+        if scheme in ("http", "https"):
+            if not host or parsed.username or parsed.password: return False
+            if "*" not in self.hosts and host not in self.hosts: return False
+            # Plain http is only for a client on the same computer (Claude Code, Claude Desktop, local agents).
+            return scheme == "https" or host in ("localhost", "127.0.0.1", "::1")
+        # An installed app's own link scheme (cursor://, vscode://...): only when any app may ask.
+        return "*" in self.hosts and bool(re.fullmatch(r"[a-z][a-z0-9+.\-]{1,40}", scheme)) and scheme not in BLOCKED_SCHEMES
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         refused = [str(uri) for uri in client_info.redirect_uris or [] if not self.redirect_allowed(str(uri))]
         if refused or not client_info.redirect_uris:
-            raise RegistrationError("invalid_redirect_uri", "This server only signs in clients that return to: " + ", ".join(sorted(self.hosts)))
+            # Said in the log too, so an app that cannot connect can be told from one that should not.
+            log.warning("Refused to register %r: return address not on the allowed hosts: %s", client_info.client_name,
+                        ", ".join(sorted({urlparse(uri).hostname or uri[:40] for uri in refused})) or "(none given)")
+            allowed = "an https address, an app link, or this computer" if "*" in self.hosts else ", ".join(sorted(self.hosts))
+            raise RegistrationError("invalid_redirect_uri", f"This server only signs in clients that return to: {allowed}")
         self.store.sweep()
         count = self.store.one("select count(*) as n from clients")["n"]
         if count >= MAX_CLIENTS:
@@ -297,6 +315,7 @@ button{{width:100%;margin-top:24px;padding:14px;border:0;background:#171214;colo
 </main></body></html>"""
 
 FORM = """<p class="who"><b>{client}</b> wants to manage the store on your behalf, and will return to <b>{host}</b>.</p>
+{caution}
 <p>Sign in with your store admin or staff account. It will be able to do what your account can do in the admin, nothing more.</p>
 {error}
 <form method="post" action="{action}" autocomplete="on">
@@ -317,12 +336,19 @@ def page(heading: str, body: str, status: int = 200) -> HTMLResponse:
 
 def form(provider: KaliOAuthProvider, txn: str, client: OAuthClientInformationFull, params: AuthorizationParams,
          error: str | None = None, email: str = "", status: int = 200) -> HTMLResponse:
-    body = FORM.format(client=html.escape(client.client_name or "An assistant"), host=html.escape(urlparse(str(params.redirect_uri)).hostname or ""),
+    target = urlparse(str(params.redirect_uri))
+    host = (target.hostname or "").lower()
+    # Where it really goes: the site for a web app, the app's own link for an installed one.
+    shown = host if target.scheme in ("http", "https") else f"{target.scheme}:// (an app on this device)"
+    caution = "" if host in KNOWN_HOSTS else CAUTION
+    body = FORM.format(client=html.escape(client.client_name or "An assistant"), host=html.escape(shown), caution=caution,
                        error=f'<p class="error" role="alert">{html.escape(error)}</p>' if error else "", action=LOGIN_PATH,
                        txn=html.escape(txn, quote=True), email=html.escape(email, quote=True))
     return page("Sign in to connect", body, status)
 
 
+CAUTION = ('<p class="error" role="note">This is not one of the assistants we recognise (Claude, ChatGPT). Continue only if you '
+           "started this connection yourself, just now, in an app you trust. If a link or a message brought you here, close this page.</p>")
 EXPIRED = "<p>This sign-in page has expired or was already used. Go back to the app you were connecting from and start again.</p>"
 
 

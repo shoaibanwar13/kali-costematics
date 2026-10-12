@@ -22,8 +22,10 @@ class MCPSettings(BaseSettings):
     # The store's own SECRET_KEY, to make each signed-in person a short-lived store token for their tool calls.
     secret_key: str = Field(default="", validation_alias=AliasChoices("KALI_MCP_SECRET_KEY", "SECRET_KEY"))
     auth_db: str = Field(default=str(BACKEND / "mcp_auth.db"), validation_alias=AliasChoices("KALI_MCP_AUTH_DB"))
-    # Where a client may send people back to after sign-in. claude.ai's connectors, and clients on this computer.
-    redirect_hosts: str = Field(default="claude.ai,claude.com,localhost,127.0.0.1", validation_alias=AliasChoices("KALI_MCP_REDIRECT_HOSTS"))
+    # Which apps may ask people to sign in, by where they send people back to. "*" is any assistant or agent
+    # (an https address, an app's own link scheme, or this computer). A comma-separated list of hosts limits it
+    # to those. Who may sign in does not depend on this: that is always admin and staff accounts only.
+    redirect_hosts: str = Field(default="*", validation_alias=AliasChoices("KALI_MCP_REDIRECT_HOSTS"))
     access_token_minutes: int = Field(default=60, validation_alias=AliasChoices("KALI_MCP_ACCESS_TOKEN_MINUTES"))
     refresh_token_days: int = Field(default=30, validation_alias=AliasChoices("KALI_MCP_REFRESH_TOKEN_DAYS"))
 
