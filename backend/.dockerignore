@@ -2,7 +2,6 @@
 __pycache__
 .pytest_cache
 tests
-mcp_admin
 *.db
 *.db-*
 *.log

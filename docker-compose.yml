@@ -45,6 +45,36 @@ services:
       start_period: 30s
     networks: [private]
 
+  # The admin MCP connector (backend/mcp_admin): the store's admin as tools for AI assistants such as Claude.
+  # It has its own sign-in, for admin and staff accounts only, and works through the backend's API as whoever
+  # signed in. It is given the signing key and the public address, and no database, payment or mail secrets.
+  mcp:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.mcp
+    restart: unless-stopped
+    environment:
+      KALI_MCP_API_URL: http://backend:8000/api/v1
+      KALI_MCP_PUBLIC_URL: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env.production}
+      KALI_MCP_SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.production}
+      KALI_MCP_AUTH_DB: /data/mcp_auth.db
+      KALI_MCP_AUDIT_LOG: /data/mcp_audit.log
+      # `app` is only imported for its request models; this keeps it from ever looking for the real database.
+      DATABASE_URL: sqlite:////tmp/unused.db
+    volumes:
+      - kali_mcp:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose: ["8765"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/mcp-auth/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [private]
+
   frontend:
     build:
       context: .
@@ -101,5 +131,6 @@ networks:
 volumes:
   kali_postgres:
   kali_media:
+  kali_mcp:
   kali_caddy_data:
   kali_caddy_config:

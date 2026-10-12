@@ -7,6 +7,10 @@
     @backend path /api/* /media/*
     reverse_proxy @backend backend:8000
 
+    # The admin MCP connector and its sign-in (backend/mcp_admin). The connector address is {origin}/mcp.
+    @mcp path /mcp /mcp/* /mcp-auth/* /authorize /token /register /revoke /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+    reverse_proxy @mcp mcp:8765
+
     reverse_proxy frontend:3000
 }
 

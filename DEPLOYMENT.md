@@ -131,3 +131,34 @@ Never run `docker compose down -v` on production unless the database and media a
 ## Updates
 
 Copy the updated code to the same directory and run `./scripts/deploy.sh` again. Alembic migrations run before FastAPI starts; the database and media volumes remain in place.
+
+## Admin MCP connector (AI assistant access to the admin)
+
+The `mcp` service runs `backend/mcp_admin`: the store's admin as tools for an AI assistant such as Claude. It is
+published by the gateway on the store's own address, and has its own sign-in.
+
+- **Connector address:** `{PUBLIC_ORIGIN}/mcp` (for example `https://kalicosmetic.com/mcp`). In claude.ai:
+  Settings > Connectors > Add custom connector, enter the address, then sign in on the page that opens.
+- **Who can connect:** store admin (owner) accounts and staff accounts with an active role. Customer accounts are
+  refused. Each person works with their own permissions; a staff member's role and branches apply.
+- **Ending access:** switch the staff account off or remove its role in the admin. Their next tool call fails
+  and the connection cannot renew. To end every connection at once:
+  `docker compose --env-file .env.production stop mcp`, remove the `kali-store_kali_mcp` volume, start it again.
+- **What it is given:** only `PUBLIC_ORIGIN` and `SECRET_KEY`. It has no database, payment or mail credentials
+  and reaches the store through the backend's API.
+- **Gateway paths it owns** (see `deploy/Caddyfile`): `/mcp`, `/mcp-auth/*`, `/authorize`, `/token`, `/register`,
+  `/revoke`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`.
+
+Deploy or update only this service, without touching the others:
+
+```bash
+docker compose --env-file .env.production build mcp
+docker compose --env-file .env.production up -d --no-deps mcp
+# only when deploy/Caddyfile changed (write the file in place so the container sees it):
+docker compose --env-file .env.production exec -T gateway caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker compose --env-file .env.production exec -T gateway caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Check it: `curl https://<host>/mcp-auth/health` answers `{"status":"ok"}`, and a `POST` to `/mcp` without a token
+answers `401`. Every change made through it is recorded, with who made it, in `/data/mcp_audit.log` inside the
+service's volume and in the admin's own activity log.

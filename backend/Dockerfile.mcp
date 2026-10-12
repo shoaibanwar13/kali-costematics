@@ -1,0 +1,17 @@
+# The admin MCP connector (mcp_admin): store admin tools for AI assistants, behind its own sign-in.
+# It is its own small service: it holds no database or payment credentials and reaches the store only through
+# the backend's API, as the person who signed in. `app` is copied for its request models, not run.
+FROM python:3.13-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+RUN addgroup --system kali && adduser --system --ingroup kali kali
+COPY requirements.txt .
+# The MCP library is pinned to the version the sign-in was tested against.
+RUN pip install --no-cache-dir -r requirements.txt "mcp==1.27.2"
+COPY app ./app
+COPY mcp_admin ./mcp_admin
+# Registered clients, sign-ins (tokens as hashes) and the audit log live on a volume mounted here.
+RUN mkdir -p /data && chown -R kali:kali /data
+USER kali
+EXPOSE 8765
+CMD ["python", "-m", "mcp_admin", "--http", "--host", "0.0.0.0", "--port", "8765"]
