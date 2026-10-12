@@ -1,5 +1,6 @@
 import hashlib
 import html
+import ssl
 import smtplib
 from email.message import EmailMessage
 
@@ -11,9 +12,11 @@ from .config import get_settings
 from .money import to_amount
 
 
-def send_email(to: str, subject: str, body: str, html: str | None = None) -> None:
-    """Sends a plain-text email, with an HTML alternative when `html` is given (see app/emails.py)."""
+def send_email(to: str, subject: str, body: str, html: str | None = None, *, channel: str = "support") -> None:
+    """Send through the support mailbox, or explicitly through orders for order updates."""
     settings = get_settings()
+    if channel not in ("support", "orders"):
+        raise ValueError(f"Unknown email channel: {channel}")
     if not settings.smtp_host:
         if settings.environment == "production":
             raise RuntimeError("SMTP is not configured")
@@ -21,14 +24,18 @@ def send_email(to: str, subject: str, body: str, html: str | None = None) -> Non
         import logging
         logging.getLogger("uvicorn.error").info("EMAIL (not sent, no SMTP) to %s | %s\n%s", to, subject, body)
         return
+    support_user = settings.support_smtp_username.strip() if channel == "support" else ""
+    username = support_user or settings.smtp_username
+    password = (settings.support_smtp_password or settings.smtp_password) if support_user else settings.smtp_password
+    sender = (settings.support_smtp_from or f"Kali Cosmetics <{support_user}>") if support_user else settings.smtp_from
     message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = settings.smtp_from, to, subject
+    message["From"], message["To"], message["Subject"] = sender, to, subject
     message.set_content(body)
     if html: message.add_alternative(html, subtype="html")
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
-        smtp.starttls()
-        if settings.smtp_username:
-            smtp.login(settings.smtp_username, settings.smtp_password)
+        smtp.starttls(context=ssl.create_default_context())
+        if username:
+            smtp.login(username, password)
         smtp.send_message(message)
 
 

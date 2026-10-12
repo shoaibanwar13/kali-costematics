@@ -477,7 +477,9 @@ def checkout(data: CheckoutIn, background: BackgroundTasks, db: Db, user: User |
                  props={"items": sum(row.quantity for row in cart.rows), "payment_method": method,
                         "discount_code": order.discount_code, "discount": to_amount(order.discount_cents)})
     db.commit(); db.refresh(order)
-    background.add_task(send_email, order.email, *emails.order_confirmation(order))
+    from .admin_order_alerts import notify_admin_new_order
+    background.add_task(notify_admin_new_order, order.id)
+    background.add_task(send_email, order.email, *emails.order_confirmation(order), channel="orders")
     for to, message in outbox: background.add_task(send_email, to, *message)
     background.add_task(whatsapp.notify_order, order.id, "confirmed")
     return order
@@ -745,8 +747,11 @@ def admin_orders(db: Db, _: User = Depends(admin_user), status: str | None = Non
 def admin_update_order(number: str, data: AdminOrderUpdate, background: BackgroundTasks, db: Db, _: User = Depends(admin_user)):
     if data.status == "refunded":
         require_permission(db, _, "returns.refund")
-    order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.number == number.upper()))
+    statement = select(Order).options(selectinload(Order.items)).where(Order.number == number.upper())
+    order = db.scalar(statement.with_for_update() if data.expected_status is not None else statement)
     if not order: raise HTTPException(404, "Order not found")
+    if data.expected_status is not None and order.status != data.expected_status:
+        raise HTTPException(409, "Order status changed. Refresh before taking another action.")
     notes = loyalty.on_order_status(db, order, data.status) if data.status != order.status else []
     order.status = data.status
     # Cash on delivery: the courier collected the money when it arrived.
@@ -754,7 +759,7 @@ def admin_update_order(number: str, data: AdminOrderUpdate, background: Backgrou
     if data.status in ("cancelled", "refunded"): purchases.revoke(db, order); outbox = []
     else: outbox = purchases.fulfil(db, order)
     db.commit(); db.refresh(order)
-    background.add_task(send_email, order.email, *emails.order_status(order, data.status))
+    background.add_task(send_email, order.email, *emails.order_status(order, data.status), channel="orders")
     for to, message in outbox: background.add_task(send_email, to, *message)
     background.add_task(whatsapp.notify_order, order.id, data.status)
     notify_order(db, order, data.status, notes)
@@ -790,7 +795,7 @@ def buy_shipping(number: str, data: ShippingPurchaseIn, background: BackgroundTa
     shipment = easypost_request("POST", f"/shipments/{order.shipping_provider_id}/buy", {"rate": {"id": data.rate_id}})
     order.status = "shipped"; order.tracking_code = shipment.get("tracking_code"); order.tracking_url = (shipment.get("tracker") or {}).get("public_url"); order.label_url = (shipment.get("postage_label") or {}).get("label_url")
     db.commit(); db.refresh(order)
-    background.add_task(send_email, order.email, *emails.order_shipped(order))
+    background.add_task(send_email, order.email, *emails.order_shipped(order), channel="orders")
     background.add_task(whatsapp.notify_order, order.id, "shipped")
     notify_order(db, order, "shipped", [])
     return order

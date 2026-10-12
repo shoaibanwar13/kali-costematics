@@ -47,11 +47,13 @@ def _post_expo(messages: list[dict]) -> list[dict]:
     return response.json().get("data", [])
 
 
-def deliver(db: Session, devices: list[DeviceToken], title: str, body: str, data: dict[str, Any]) -> int:
+def deliver(db: Session, devices: list[DeviceToken], title: str, body: str, data: dict[str, Any],
+            *, sound: str = "default", channel_id: str | None = None) -> int:
     """Sends one message to each device via Expo and returns how many accepted it. Devices Expo reports
     as unregistered are deactivated. Never raises: a push failure must not break its caller."""
     if not devices: return 0
-    messages = [{"to": d.token, "title": title, "body": body, "data": data, "sound": "default"} for d in devices]
+    messages = [{"to": d.token, "title": title, "body": body, "data": data, "sound": sound,
+                 **({"channelId": channel_id} if channel_id else {})} for d in devices]
     reached = 0
     try:
         for start in range(0, len(messages), 100):
@@ -87,7 +89,8 @@ def register_device(data: DeviceIn, db: Db, user: User | None = Depends(optional
     device = db.scalar(select(DeviceToken).where(DeviceToken.token == data.token))
     if device is None: device = DeviceToken(token=data.token, platform=data.platform); db.add(device)
     device.platform = data.platform; device.active = True; device.last_seen_at = now()
-    if user: device.user_id = user.id
+    # A guest refresh must never leave a previous staff account attached to this physical phone.
+    device.user_id = user.id if user else None
     db.commit()
     if user:
         from .notifications import push_pending_welcome

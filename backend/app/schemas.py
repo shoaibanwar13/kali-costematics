@@ -363,6 +363,8 @@ class AdminProductIn(BaseModel):
 
 class AdminOrderUpdate(BaseModel):
     status: Literal["confirmed", "processing", "shipped", "delivered", "cancelled", "refunded"]
+    # Optional compare-and-swap guard for mobile staff actions; older web clients keep working.
+    expected_status: Literal["confirmed", "processing", "shipped", "delivered", "cancelled", "refunded"] | None = None
 
 
 class ShippingPurchaseIn(BaseModel):

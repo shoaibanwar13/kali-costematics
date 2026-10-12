@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = "Kali Cosmetics <orders@example.com>"
+    # Optional second mailbox for account, staff, and customer-care mail. When both
+    # Namecheap mailboxes share a password, leave SUPPORT_SMTP_PASSWORD unset.
+    support_smtp_username: str = ""
+    support_smtp_password: str = ""
+    support_smtp_from: str = ""
     admin_email: str = ""
     admin_password: str = ""
     public_url: str = "http://localhost:3000"
