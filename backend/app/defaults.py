@@ -151,6 +151,12 @@ AI_TRYON = {
     },
 }
 
+# Ad pixels (marketing.py). The ids come from each platform's Events Manager. `require_consent` makes the website
+# ask before loading them. `server_events` reports purchases from the server too (needs the tokens in the
+# environment). The test codes make events show under "Test events" in each platform's tools; clear them after.
+MARKETING = {"meta_pixel_id": "", "tiktok_pixel_id": "", "require_consent": False, "server_events": True,
+             "meta_test_event_code": "", "tiktok_test_event_code": ""}
+
 # Minis and discovery sets (minis.py): the credit toward the full size is a one-use code, valid `credit_days`.
 MINIS = {"enabled": True, "credit_days": 60, "code_prefix": "FULL"}
 
@@ -333,6 +339,6 @@ VERSION = {"min_supported": "1.0.0", "latest": "1.0.0", "update_url": "", "force
 SETTINGS = {
     "theme": THEME, "flags": FLAGS, "commerce": COMMERCE, "shipping": SHIPPING, "tabs": TABS, "nav": NAV,
     "links": LINKS, "search": SEARCH, "strings": STRINGS, "payments": PAYMENTS, "shade_finder": SHADE_FINDER,
-    "product.perks": PRODUCT_PERKS, "returns": RETURNS, "loyalty": LOYALTY, "gift_cards": GIFT_CARDS, "membership": MEMBERSHIP, "ai_tryon": AI_TRYON, "skin_check": SKIN_CHECK, "whatsapp": WHATSAPP, "authenticity": AUTHENTICITY, "minis": MINIS,
+    "product.perks": PRODUCT_PERKS, "returns": RETURNS, "loyalty": LOYALTY, "gift_cards": GIFT_CARDS, "membership": MEMBERSHIP, "ai_tryon": AI_TRYON, "skin_check": SKIN_CHECK, "marketing": MARKETING, "whatsapp": WHATSAPP, "authenticity": AUTHENTICITY, "minis": MINIS,
     "cart_recovery": CART_RECOVERY, "i18n": I18N, "currency": CURRENCY, "home.rails": HOME_RAILS, "version": VERSION, "content.version": 1,
 }

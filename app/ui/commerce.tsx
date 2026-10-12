@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { anonymousId, track } from "../lib/analytics";
+import { pixelContext, pixelEvent, pixelPurchase } from "../lib/pixels";
 import { api, ApiError, mediaUrl, type Address, type Cart, type Order, type Product, type SavedAddress, type Variant } from "../lib/api";
 import { isTryOnProduct } from "../lib/virtual-tryon/ProductMapper";
 import { rememberViewed } from "../lib/recent";
@@ -975,6 +976,12 @@ export function Checkout() {
     if (checkoutTracked.current || !cart?.items.length) return;
     checkoutTracked.current = true;
     track("begin_checkout", { value: cart.total, items: cart.items.reduce((sum, line) => sum + line.quantity, 0) });
+    pixelEvent("InitiateCheckout", {
+      value: cart.total,
+      items: cart.items
+        .filter((line) => (line.kind ?? "product") === "product")
+        .map((line) => ({ id: line.sku || String(line.product.id), quantity: line.quantity, price: line.unit_price ?? line.line_total / Math.max(line.quantity, 1), name: line.product.name })),
+    });
   }, [cart]);
 
   // Bag recovery: once step one has a valid email, tell the server whose bag this is (debounced, once per
@@ -1030,6 +1037,7 @@ export function Checkout() {
     if (!cart) return;
     const { email, newsletter, ...address } = form;
     const contactPhone = phone.trim();
+    const marketing = pixelContext();
     const order = await api.checkout({
       cart_key: cart.key,
       email,
@@ -1042,7 +1050,10 @@ export function Checkout() {
       // Sent only when given; updates on WhatsApp only when offered, asked for and there is a number to send them to.
       ...(contactPhone ? { phone: contactPhone } : {}),
       ...(contactPhone && updatesOffered && whatsappUpdates ? { whatsapp_updates: true } : {}),
+      // Only while an ad pixel is running here; without it the server reports nothing for this shopper either.
+      ...(marketing ? { marketing } : {}),
     });
+    void pixelPurchase(order);
     if (newsletter) api.newsletter(email).catch(() => undefined);
     try {
       window.sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order));

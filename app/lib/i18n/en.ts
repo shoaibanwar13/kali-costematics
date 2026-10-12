@@ -1585,6 +1585,13 @@ export const en = {
   skc_acc_last: "Latest on {date}.",
   skc_acc_open: "Open my diary",
 
+  // The advertising question, when the store asks before loading its ad pixels (app/ui/consent.tsx)
+  cns_label: "Advertising cookies",
+  cns_text: "We use Meta and TikTok pixels to measure our ads and to show you the products you looked at. They only run if you agree.",
+  cns_accept: "Allow",
+  cns_decline: "No thanks",
+  cns_more: "Privacy",
+
   // WhatsApp: chat links, the checkout phone number and order updates (app/ui/whatsapp.tsx)
   wa_chat: "Chat on WhatsApp",
   wa_opens: "Opens WhatsApp in a new tab",

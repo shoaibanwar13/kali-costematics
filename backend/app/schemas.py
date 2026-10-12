@@ -207,6 +207,15 @@ class Address(BaseModel):
     country: str
 
 
+class MarketingIn(BaseModel):
+    """What the browser's ad pixels know this shopper by: their own first-party cookies and the ad click, if any."""
+    fbp: str | None = Field(default=None, max_length=200)
+    fbc: str | None = Field(default=None, max_length=300)
+    ttp: str | None = Field(default=None, max_length=200)
+    ttclid: str | None = Field(default=None, max_length=300)
+    url: str | None = Field(default=None, max_length=500)
+
+
 class CheckoutIn(BaseModel):
     cart_key: str
     email: EmailStr
@@ -215,6 +224,9 @@ class CheckoutIn(BaseModel):
     payment_intent_id: str | None = None
     # Signed-in shoppers only: add this address to the address book.
     save_address: bool = False
+    # Sent only when the ad pixels were running in this shopper's browser (not blocked by Do Not Track, and
+    # agreed to where the store asks). Only then is the purchase also reported from the server (marketing.py).
+    marketing: MarketingIn | None = None
     # For the courier, and for order updates on WhatsApp when the shopper asks for them.
     phone: str | None = Field(default=None, max_length=40)
     whatsapp_updates: bool = False
@@ -731,6 +743,8 @@ class ConfigOut(BaseModel):
     version: dict
     content_version: int
     loyalty: dict = {}
+    # The store's ad pixel ids and whether to ask before loading them (marketing.py).
+    marketing: dict = {}
     i18n: dict = {}
     currency: dict = {}
     locale: str | None = None

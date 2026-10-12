@@ -146,7 +146,7 @@ def required_permissions(route_path: str, method: str) -> tuple[str, ...] | None
         return ("content.manage",) if write else ("content.read",)
     if section == "media":
         return ("media.manage",) if write else ("media.read",)
-    if section == "settings":
+    if section in {"settings", "marketing"}:
         return ("settings.manage",) if write else ("settings.read",)
     if section == "gift-cards":
         return ("promotions.manage",)

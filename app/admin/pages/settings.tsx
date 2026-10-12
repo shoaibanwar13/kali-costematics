@@ -12,7 +12,7 @@ type Settings = Record<string, Setting>;
 type Save = (key: string, value: unknown) => Promise<boolean>;
 type ServerConfig = { flags: Record<string, boolean> };
 
-const STRUCTURED = new Set(["flags", "commerce", "returns", "product.perks", "strings", "loyalty", "cart_recovery"]);
+const STRUCTURED = new Set(["flags", "commerce", "returns", "product.perks", "strings", "loyalty", "cart_recovery", "marketing"]);
 const SYSTEM = new Set(["content.version"]);
 
 const FLAG_INFO: Record<string, { label: string; hint: string }> = {
@@ -709,6 +709,126 @@ function AiTryOnEditor({ settings, save }: { settings: Settings; save: Save }) {
   );
 }
 
+// ------------------------------------------------------------------------------------------ ad pixels
+
+type PixelSide = { pixel_id: string | null; id_looks_wrong: boolean; server_token_set: boolean };
+type MarketingState = { meta: PixelSide; tiktok: PixelSide; server_events: boolean; require_consent: boolean; feed_url: string; feed_items: number; address_is_public: boolean };
+type PixelTest = Record<"meta" | "tiktok", { ok: boolean; detail: string }>;
+const META_PIXEL_ID = /^\d{8,20}$/;
+const TIKTOK_PIXEL_ID = /^[A-Za-z0-9]{10,40}$/;
+
+/** Meta and TikTok pixels: the ids the website loads, purchases reported from the server, and the catalogue feed. */
+function AdPixelsEditor({ settings, save }: { settings: Settings; save: Save }) {
+  const current = { ...record(SETTING_DEFAULTS.marketing), ...record(settings.marketing?.value) };
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const initial = {
+    meta_pixel_id: text(current.meta_pixel_id), tiktok_pixel_id: text(current.tiktok_pixel_id),
+    require_consent: current.require_consent === true, server_events: current.server_events !== false,
+    meta_test_event_code: text(current.meta_test_event_code), tiktok_test_event_code: text(current.tiktok_test_event_code),
+  };
+  type Field = "meta_pixel_id" | "tiktok_pixel_id" | "meta_test_event_code" | "tiktok_test_event_code";
+  const [draft, setDraft] = useState(initial);
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [result, setResult] = useState<PixelTest | null>(null);
+  const action = useAction();
+  const testing = useAction();
+  const status = useAdminQuery("settings:marketing", () => adminFetch<MarketingState>("/admin/marketing"));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const set = (key: Field, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const meta = draft.meta_pixel_id.trim();
+    const tiktok = draft.tiktok_pixel_id.trim().toUpperCase();
+    const found: Partial<Record<Field, string>> = {};
+    if (meta && !META_PIXEL_ID.test(meta)) found.meta_pixel_id = "A Meta pixel ID is digits only, usually 15 or 16 of them.";
+    if (tiktok && !TIKTOK_PIXEL_ID.test(tiktok)) found.tiktok_pixel_id = "A TikTok pixel ID is about 20 letters and digits, with no spaces.";
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    await action.run(async () => {
+      await save("marketing", {
+        ...current, meta_pixel_id: meta, tiktok_pixel_id: tiktok, require_consent: draft.require_consent, server_events: draft.server_events,
+        meta_test_event_code: draft.meta_test_event_code.trim(), tiktok_test_event_code: draft.tiktok_test_event_code.trim(),
+      });
+      setResult(null);
+      status.reload();
+    });
+  };
+  const sendTest = () => testing.run(async () => setResult(await adminFetch<PixelTest>("/admin/marketing/test", { method: "POST" })));
+  const data = status.data;
+  const side = (name: string, part: PixelSide, variable: string) => {
+    if (part.id_looks_wrong) return <span className="a-inline"><Badge tone="bad">Check the ID</Badge> <span className="adm-muted">The saved {name} pixel ID is not a valid one, so it is not loaded.</span></span>;
+    if (!part.pixel_id) return <Badge tone="neutral">Not connected</Badge>;
+    return (
+      <span className="a-inline">
+        <Badge tone="good">On the website</Badge>{" "}
+        {part.server_token_set
+          ? <Badge tone={data?.server_events ? "good" : "neutral"}>{data?.server_events ? "Purchases from the server too" : "Server reporting switched off"}</Badge>
+          : <span className="adm-muted">Browser only. To also report purchases from the server, add {variable} to the server&apos;s .env.production and restart the backend.</span>}
+      </span>
+    );
+  };
+  const testing_codes = Boolean(initial.meta_test_event_code || initial.tiktok_test_event_code);
+  return (
+    <Card title="Ad pixels (Meta and TikTok)" actions={<Stamp setting={settings.marketing} />}>
+      <form className="adm-form" onSubmit={submit} noValidate>
+        <p className="adm-muted adm-b-small" style={{ margin: 0 }}>
+          The pixels tell Meta (Facebook and Instagram) and TikTok what shoppers do here: pages and products viewed, add to bag, checkout started, purchases, searches and sign-ups.
+          The platforms use it to find people likely to buy, to show shoppers the products they looked at, and to report which ads led to orders.
+        </p>
+        <ErrorBanner error={status.error} onRetry={status.reload} />
+        {testing_codes && (
+          <Note tone="warn">A test code is saved. While it is set, real purchases reported from the server are marked as tests and do not count. Clear it when you have finished testing.</Note>
+        )}
+        {data && (
+          <DefinitionList
+            items={[
+              ["Meta", side("Meta", data.meta, "META_CAPI_TOKEN")],
+              ["TikTok", side("TikTok", data.tiktok, "TIKTOK_EVENTS_TOKEN")],
+              ["Catalogue feed", <span key="f"><span className="adm-mono" style={{ wordBreak: "break-all" }}>{data.feed_url}</span><br /><span className="adm-muted">{data.feed_items} items. Add this address as a data feed in Meta Commerce Manager and in TikTok Catalog Manager, set to refresh daily.</span></span>],
+            ]}
+          />
+        )}
+        {data && !data.address_is_public && (
+          <Note tone="warn">The feed address above only works on this computer. On the live server it uses your website address.</Note>
+        )}
+        <div className="adm-form-row">
+          <TextInput label="Meta pixel ID" inputMode="numeric" value={draft.meta_pixel_id} onChange={(e) => set("meta_pixel_id", e.target.value)} error={errors.meta_pixel_id} hint="Meta Events Manager > Data sources > your pixel. Digits only. Leave empty to switch Meta off." />
+          <TextInput label="TikTok pixel ID" value={draft.tiktok_pixel_id} onChange={(e) => set("tiktok_pixel_id", e.target.value)} error={errors.tiktok_pixel_id} hint="TikTok Ads Manager > Tools > Events > Web events > your pixel. Leave empty to switch TikTok off." />
+        </div>
+        <Toggle
+          label="Also report purchases from the server"
+          checked={draft.server_events}
+          onChange={(next) => setDraft((d) => ({ ...d, server_events: next }))}
+          hint="Recommended. Ad blockers and some browsers stop the pixel; the server still reports the order, and the platform counts it once. Needs each platform's access token on the server."
+        />
+        <Toggle
+          label="Ask shoppers before loading"
+          checked={draft.require_consent}
+          onChange={(next) => setDraft((d) => ({ ...d, require_consent: next }))}
+          hint="Shows a short question first, and the pixels run only for shoppers who agree. Switch on if you sell to the EU or the UK, where this is required. Fewer shoppers are measured while it is on."
+        />
+        <div className="adm-form-row">
+          <TextInput label="Meta test event code" value={draft.meta_test_event_code} onChange={(e) => set("meta_test_event_code", e.target.value)} hint="Only while testing: Events Manager > Test events shows a code like TEST12345." />
+          <TextInput label="TikTok test event code" value={draft.tiktok_test_event_code} onChange={(e) => set("tiktok_test_event_code", e.target.value)} hint="Only while testing: Events Manager > Test events." />
+        </div>
+        {result && (
+          <DefinitionList
+            items={(["meta", "tiktok"] as const).map((key) => [
+              key === "meta" ? "Meta answered" : "TikTok answered",
+              <span key={key} className="a-inline"><Badge tone={result[key].ok ? "good" : "bad"}>{result[key].ok ? "Accepted" : "Not sent"}</Badge> <span className="adm-muted">{result[key].detail}</span></span>,
+            ])}
+          />
+        )}
+        <FormError message={testing.error} />
+        <div className="adm-form-actions">
+          <Button variant="secondary" busy={testing.busy} disabled={dirty} onClick={sendTest} title={dirty ? "Save your changes first" : undefined}>Send a test event from the server</Button>
+        </div>
+        <SaveBar busy={action.busy} error={action.error} dirty={dirty} onReset={() => { setDraft(initial); setErrors({}); }} label="Save ad pixels" />
+      </form>
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------------------------------ Skin Check
 
 type SkinCheckSummary = {
@@ -898,6 +1018,7 @@ export default function SettingsPage({ segments }: AdminPageProps) {
             <AiTryOnEditor key={k("ai_tryon")} settings={settings} save={save} />
             <SkinCheckCard />
           </Grid>
+          <AdPixelsEditor key={k("marketing")} settings={settings} save={save} />
         </>
       ) : tab === "retention" ? (
         <>

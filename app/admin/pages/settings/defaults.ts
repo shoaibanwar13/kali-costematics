@@ -853,6 +853,14 @@ export const SETTING_DEFAULTS: Record<string, unknown> = {
       "Skin care"
     ]
   },
+  "marketing": {
+    "meta_pixel_id": "",
+    "tiktok_pixel_id": "",
+    "require_consent": false,
+    "server_events": true,
+    "meta_test_event_code": "",
+    "tiktok_test_event_code": ""
+  },
   "whatsapp": {
     "enabled": true,
     "number": "",

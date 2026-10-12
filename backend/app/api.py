@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from . import defaults, emails, loyalty, minis, promotions, purchases, retention, whatsapp
+from . import defaults, emails, loyalty, marketing, minis, promotions, purchases, retention, whatsapp
 from .account import notify_restock, save_checkout_address
 from .content import live, setting
 from .database import get_db
@@ -422,7 +422,7 @@ def remove_wishlist(product_id: int, db: Db, user: User = Depends(current_user))
 
 
 @router.post("/checkout", response_model=OrderOut, status_code=201)
-def checkout(data: CheckoutIn, background: BackgroundTasks, db: Db, user: User | None = Depends(optional_user)):
+def checkout(data: CheckoutIn, request: Request, background: BackgroundTasks, db: Db, user: User | None = Depends(optional_user)):
     key = cart_key_for(data.cart_key, user)
     cart = cart_state(db, key, data.email)
     if not cart.rows: raise HTTPException(422, "Cart is empty")
@@ -482,6 +482,8 @@ def checkout(data: CheckoutIn, background: BackgroundTasks, db: Db, user: User |
     background.add_task(send_email, order.email, *emails.order_confirmation(order), channel="orders")
     for to, message in outbox: background.add_task(send_email, to, *message)
     background.add_task(whatsapp.notify_order, order.id, "confirmed")
+    # The ad platforms hear about the sale from the server too, when this shopper's browser had the pixels running.
+    background.add_task(marketing.send_purchase, order.id, marketing.context_from(request, data.marketing))
     return order
 
 

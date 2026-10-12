@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { configureAnalytics, track } from "./analytics";
+import { configurePixels, identifyPixels } from "./pixels";
 import { api, ApiError, setSession, type Announcement, type AppConfig, type BeautyProfileIn, type Cart, type CurrencyOption, type GiftCardLineIn, type LocaleOption, type Match, type Passport, type Product, type User } from "./api";
 import { DICTIONARIES, INTL_LOCALE, LABELS } from "./i18n";
 import { isEmbeddedPage } from "./embed";
@@ -789,6 +790,13 @@ export function KaliProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (config) configureAnalytics({ enabled: config.flags?.analytics_enabled !== false });
   }, [config]);
+  // Ad pixels: the store's ids, and who is signed in (hashed before a pixel sees it).
+  useEffect(() => {
+    if (config) configurePixels(config.marketing, config.commerce.currency);
+  }, [config]);
+  useEffect(() => {
+    void identifyPixels(user ? { id: user.id, email: user.email } : null);
+  }, [user]);
 
   const cartCount = cart?.items.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
 

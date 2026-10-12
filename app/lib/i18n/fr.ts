@@ -1581,6 +1581,13 @@ export const fr: Dictionary = {
   skc_acc_last: "Dernière le {date}.",
   skc_acc_open: "Ouvrir mon journal",
 
+  // The advertising question, when the store asks before loading its ad pixels (app/ui/consent.tsx)
+  cns_label: "Cookies publicitaires",
+  cns_text: "Nous utilisons les pixels Meta et TikTok pour mesurer nos publicités et vous montrer les produits que vous avez consultés. Ils ne s'activent que si vous êtes d'accord.",
+  cns_accept: "Autoriser",
+  cns_decline: "Non merci",
+  cns_more: "Confidentialité",
+
   // WhatsApp: chat links, the checkout phone number and order updates (app/ui/whatsapp.tsx)
   wa_chat: "Discuter sur WhatsApp",
   wa_opens: "Ouvre WhatsApp dans un nouvel onglet",

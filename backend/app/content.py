@@ -138,6 +138,7 @@ def app_config(db: Db, request: Request, response: Response, locale: str | None 
     chat = whatsapp_public(db)
     flags["whatsapp_chat_enabled"] = bool(chat["link"])
     flags["whatsapp_updates_enabled"] = chat["order_updates"]
+    from .marketing import public as marketing_public
     payments = dict(defaults.PAYMENTS, **(setting(db, "payments", {}) or {}))
     payments["stripe_publishable_key"] = env.stripe_publishable_key or None
     payload = ConfigOut(
@@ -154,6 +155,7 @@ def app_config(db: Db, request: Request, response: Response, locale: str | None 
                  "minis": {key: {**defaults.MINIS, **(setting(db, "minis", {}) or {})}[key] for key in ("enabled", "credit_days")}},
         version=setting(db, "version", defaults.VERSION), content_version=int(setting(db, "content.version", 0) or 0),
         loyalty=public_loyalty(setting(db, "loyalty", defaults.LOYALTY)),
+        marketing=marketing_public(db),
         i18n=setting(db, "i18n", defaults.I18N), currency=setting(db, "currency", defaults.CURRENCY), locale=locale,
         # Public OAuth client IDs (not secrets): the website and the apps ask Google for tokens addressed to them.
         auth={"google_web_client_id": env.google_web_client_id.strip() or None, "google_ios_client_id": env.google_ios_client_id.strip() or None},

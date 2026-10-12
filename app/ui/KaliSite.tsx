@@ -44,6 +44,7 @@ import { TryOnPage } from "./tryon-page";
 import { CurrencySelect, LanguageSelect, PrefsPanel } from "./prefs";
 import { BrandMark, ChargedNote, FormMessage, Loading, shadeName, useHydrated } from "./shared";
 import { WhatsAppFooterLink } from "./whatsapp";
+import { ConsentBanner } from "./consent";
 
 // The Skin Check (its page, the reading maths and its styles) loads only when someone opens /skin-check.
 const SkinCheckPage = dynamic(() => import("./skin-check"), { loading: () => <Loading /> });
@@ -538,6 +539,7 @@ export default function KaliSite({ route, embed: embedParam = false }: { route: 
       {!standalone && <Footer />}
       {!standalone && <Advisor route={normalizedRoute} />}
       {!embed && <CartDrawer />}
+      {!embed && <ConsentBanner />}
       <Toast />
     </div>
   );

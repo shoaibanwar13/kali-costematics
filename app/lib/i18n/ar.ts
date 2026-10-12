@@ -1581,6 +1581,13 @@ export const ar: Dictionary = {
   skc_acc_last: "آخرها بتاريخ {date}.",
   skc_acc_open: "افتحي يومياتي",
 
+  // The advertising question, when the store asks before loading its ad pixels (app/ui/consent.tsx)
+  cns_label: "ملفات تعريف الارتباط الإعلانية",
+  cns_text: "نستخدم بكسل ميتا وتيك توك لقياس إعلاناتنا وعرض المنتجات التي شاهدتِها. لن تعمل إلا بموافقتكِ.",
+  cns_accept: "أوافق",
+  cns_decline: "لا، شكرًا",
+  cns_more: "الخصوصية",
+
   // WhatsApp: chat links, the checkout phone number and order updates (app/ui/whatsapp.tsx)
   wa_chat: "تحدّثي معنا على واتساب",
   wa_opens: "يفتح واتساب في علامة تبويب جديدة",

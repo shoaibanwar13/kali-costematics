@@ -162,3 +162,30 @@ docker compose --env-file .env.production exec -T gateway caddy reload --config 
 Check it: `curl https://<host>/mcp-auth/health` answers `{"status":"ok"}`, and a `POST` to `/mcp` without a token
 answers `401`. Every change made through it is recorded, with who made it, in `/data/mcp_audit.log` inside the
 service's volume and in the admin's own activity log.
+
+## Ad pixels (Meta and TikTok)
+
+The website carries the Meta (Facebook and Instagram) pixel and the TikTok pixel once their ids are saved in the
+admin: Settings > Features and store > Ad pixels. Nothing is loaded until then. Pixel ids are not secrets.
+
+- **In the browser:** page views, product views, add to bag, checkout started, purchase, search, sign-up, wishlist
+  and newsletter sign-up. Not loaded in the admin, in the pages the mobile app embeds, or in a browser that sends
+  Do Not Track or Global Privacy Control. With "Ask shoppers before loading" on, not until the shopper agrees.
+- **From the server:** each purchase is also reported by the backend (Meta Conversions API, TikTok Events API)
+  with the order number as the event id, so the platform counts it once and still hears it when the browser
+  blocks the script. This needs each platform's access token in `.env.production`:
+
+  ```
+  META_CAPI_TOKEN=<Events Manager > your pixel > Settings > Conversions API > Generate access token>
+  TIKTOK_EVENTS_TOKEN=<TikTok Ads Manager > Tools > Events > your pixel > Settings > Events API > Generate access token>
+  ```
+
+  then `docker compose --env-file .env.production up -d --no-deps backend` (a restart alone does not re-read the file).
+  Only orders placed on the website by a shopper whose browser had the pixels running are reported; app and POS
+  sales are not. Email, phone and name leave the server as SHA-256 hashes only.
+- **Catalogue feed:** `{PUBLIC_ORIGIN}/api/v1/feeds/catalog.xml` lists every product on sale, one entry per shade
+  or size, with the same ids the events carry. Add it as a scheduled data feed in Meta Commerce Manager and in
+  TikTok Catalog Manager (daily) to run ads that show shoppers the products they looked at.
+- **Checking it:** the Ad pixels card shows what is connected and has "Send a test event from the server". Put
+  the platform's test event code in the card first to watch events arrive under Test events, and clear it
+  afterwards: while a test code is saved, real purchases are marked as tests.

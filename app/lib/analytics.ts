@@ -6,8 +6,11 @@
  * - Respects Do Not Track and Global Privacy Control; nothing is sent when either is on.
  * - If Google Tag Manager is present (window.dataLayer), each event is mirrored there too.
  * - `purchase` is recorded by the server at checkout, never from here.
+ * - The events that are also ad events (page view, product view, add to bag...) are passed to the ad pixels
+ *   (lib/pixels), which decide for themselves whether they may run.
  */
 import { API_BASE } from "./api";
+import { pixelFromTrack } from "./pixels";
 
 type Props = Record<string, string | number | boolean | null | undefined>;
 type QueuedEvent = { name: string; path?: string; props: Props };
@@ -92,7 +95,10 @@ function listen() {
 }
 
 export function track(name: string, props: Props = {}) {
-  if (typeof window === "undefined" || !enabled || privacySignal()) return;
+  if (typeof window === "undefined") return;
+  // Before the store's own switch: the ad pixels are connected separately (Settings > Ad pixels).
+  pixelFromTrack(name, props);
+  if (!enabled || privacySignal()) return;
   listen();
   const clean: Props = {};
   for (const [key, value] of Object.entries(props)) if (value !== undefined) clean[key] = value;

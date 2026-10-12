@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     whatsapp_api_url: str = "https://graph.facebook.com/v22.0"
     # AI try-on for bags and jewellery (ai_tryon.py), through Leonardo AI's image API. The feature stays hidden until
     # the key is set. Each try-on spends API credits on the Leonardo account that owns the key.
+    # Ad pixels (marketing.py): the access tokens that let the server report purchases itself, to Meta's
+    # Conversions API and TikTok's Events API. The pixel ids are not secrets and live in Settings > Ad pixels.
+    meta_capi_token: str = Field(default="", validation_alias=AliasChoices("meta_capi_token", "meta_conversions_api_token"))
+    tiktok_events_token: str = Field(default="", validation_alias=AliasChoices("tiktok_events_token", "tiktok_events_api_token"))
+    meta_graph_url: str = "https://graph.facebook.com/v22.0"
+    tiktok_events_url: str = "https://business-api.tiktok.com/open_api/v1.3/event/track/"
     leonardo_api_key: str = ""
     leonardo_api_url: str = "https://cloud.leonardo.ai/api/rest/v1"
     # Sign in with Google: OAuth client IDs from Google Cloud Console (APIs & Services > Credentials). The web

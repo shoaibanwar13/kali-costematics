@@ -41,6 +41,7 @@ from .skin import skin_router
 from .whatsapp import whatsapp_router
 from .authenticity import authenticity_router
 from .minis import minis_router
+from .marketing import marketing_router
 from .config import get_settings
 from .database import SessionLocal, engine
 from .models import AdminAction
@@ -127,7 +128,8 @@ def record_admin_action(request: Request, status_code: int) -> None:
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     static = request.url.path.startswith("/media")
-    if not static:
+    # The catalogue feed's JPEG copies of those same pictures are fetched in bulk by the ad platforms, like /media.
+    if not static and not request.url.path.startswith(f"{settings.api_prefix}/feeds/images/"):
         now = time(); key = request.client.host if request.client else "unknown"; bucket = requests_by_ip[key]
         while bucket and bucket[0] < now - 60: bucket.popleft()
         if len(bucket) >= settings.rate_limit_per_minute:
@@ -160,6 +162,7 @@ app.include_router(skin_router, prefix=settings.api_prefix)
 app.include_router(whatsapp_router, prefix=settings.api_prefix)
 app.include_router(authenticity_router, prefix=settings.api_prefix)
 app.include_router(minis_router, prefix=settings.api_prefix)
+app.include_router(marketing_router, prefix=settings.api_prefix)
 app.include_router(advisor_router, prefix=settings.api_prefix)
 app.include_router(loyalty_router, prefix=settings.api_prefix)
 app.include_router(retention_router, prefix=settings.api_prefix)

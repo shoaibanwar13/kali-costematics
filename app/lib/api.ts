@@ -823,6 +823,8 @@ export type AppConfig = {
   product: { perks: string[]; minis?: { enabled: boolean; credit_days: number } };
   content_version: number;
   loyalty?: LoyaltyConfig;
+  /** The store's ad pixels (lib/pixels): ids are null until set in Admin > Settings > Ad pixels. */
+  marketing?: { meta_pixel_id: string | null; tiktok_pixel_id: string | null; require_consent: boolean };
   i18n?: { default_locale: string; locales: LocaleOption[] };
   currency?: { base: string; currencies: CurrencyOption[] };
   locale?: string | null;
@@ -1012,6 +1014,8 @@ export const api = {
     /** For the courier; with `whatsapp_updates`, where order updates go. */
     phone?: string | null;
     whatsapp_updates?: boolean;
+    /** Sent only while an ad pixel is running in this browser (lib/pixels); the server then reports the purchase too. */
+    marketing?: { fbp?: string; fbc?: string; ttp?: string; ttclid?: string; url?: string } | null;
   }) => request<Order>("/checkout", { method: "POST", json: body }),
   orders: () => request<Order[]>("/orders"),
   order: (number: string) => request<Order>(`/orders/${encodeURIComponent(number)}`),
