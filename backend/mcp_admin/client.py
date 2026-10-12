@@ -86,6 +86,10 @@ class AdminAPI:
             raise ToolError("Your account can no longer use the store admin. Connect again to sign in.")
         if response.status_code >= 400:
             message = error_text(response)
+            if response.status_code == 403 and actor:
+                # Say whose permissions these are, so the assistant can tell the person what to do about it.
+                message += (f" You are connected as {actor}, a staff account whose role does not include this. The store owner can add the "
+                            "permission to the role (Admin > Staff), or you can reconnect with an owner account.")
             if writes: self.audit.record(method, path, response.status_code, json or data, message, by=actor)
             raise ToolError(message)
         if writes: self.audit.record(method, path, response.status_code, json or data, by=actor)
