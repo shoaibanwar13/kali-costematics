@@ -1,0 +1,27 @@
+{$APP_HOST}, {$WWW_HOST}{$EXTRA_DOMAINS} {
+    encode zstd gzip
+
+    @health path /healthz
+    respond @health "ok" 200
+
+    @backend path /api/* /media/*
+    reverse_proxy @backend backend:8000
+
+    reverse_proxy frontend:3000
+}
+
+http://{$PREVIEW_HOST} {
+    encode zstd gzip
+
+    @writes method POST PUT PATCH DELETE
+    respond @writes "Preview is read-only" 403
+
+    @backend path /api/* /media/*
+    reverse_proxy @backend backend:8000
+
+    reverse_proxy frontend:3000
+}
+
+:8080 {
+    respond /healthz "ok" 200
+}
