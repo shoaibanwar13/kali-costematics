@@ -456,7 +456,7 @@ function Toast() {
   );
 }
 
-const STANDALONE = ["/checkout", "/order-confirmation", "/account/login", "/account/register", "/account/forgot-password", "/account/reset-password", "/shade-finder"];
+const STANDALONE = ["/checkout", "/order-confirmation", "/account/login", "/account/register", "/account/forgot-password", "/account/reset-password", "/account/delete", "/shade-finder"];
 
 /** Routes the mobile app opens in its WebView with `?embed=app` (see lib/embed). */
 const embeddable = (route: string) => route === "/shade-passport" || route === "/skin-check" || route === "/try-on" || route.startsWith("/try-on/");

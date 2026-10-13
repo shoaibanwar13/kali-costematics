@@ -315,6 +315,20 @@ def password_changed(user) -> Message:
     return subject, text, layout("Your Kali password was just changed.", "Account security", "Password changed.", body)
 
 
+def account_delete_link(name: str | None, link: str, minutes: int) -> Message:
+    first = (name or "").split()[0] if name else "there"
+    subject = "Confirm deleting your Kali account"
+    text = (f"Hi {first}, someone asked to delete your Kali account. To go ahead, open this link within {minutes} minutes:\n\n{link}\n\n"
+            "Nothing is deleted until you confirm on that page. If this wasn't you, ignore this email and your account stays as it is.\n")
+    body = (paragraph(f"Hi {first}, someone asked to delete your Kali account. Nothing is deleted until you confirm on the page this button opens. The link works for {minutes} minutes.")
+            + button("Review and confirm", link)
+            + bullet_list(["Your profile, addresses, wishlist, bag, reviews and saved preferences will be deleted.",
+                           "Records of past orders are kept only because tax law requires it, and will no longer be linked to you.",
+                           "This cannot be undone."])
+            + paragraph("If this wasn't you, ignore this email. Your account stays as it is.", muted=True, size=13))
+    return subject, text, layout(f"Confirm deleting your Kali account (link valid for {minutes} minutes).", "Account", "Delete your account?", body)
+
+
 def account_deleted(name: str | None) -> Message:
     first = (name or "").split()[0] if name else "there"
     subject = "Your Kali account has been deleted"

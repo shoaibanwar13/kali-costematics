@@ -42,6 +42,7 @@ export function AccountPage({ route }: { route: string }) {
   if (route === "/account/login" || route === "/account/register") return <AuthPage register={route.endsWith("register")} />;
   if (route === "/account/forgot-password") return <ForgotPasswordPage />;
   if (route === "/account/reset-password") return <ResetPasswordPage />;
+  if (route === "/account/delete") return <DeleteAccountPage />;
   return <AccountArea route={route} />;
 }
 
@@ -288,6 +289,121 @@ function ResetPasswordPage() {
             {busy ? t("saving") : t("update_password")} <span>↗</span>
           </button>
         </form>
+      )}
+    </AuthShell>
+  );
+}
+
+/**
+ * Deleting an account from the web, signed in or not (Google Play lists this page as where to ask). Step one
+ * emails a link to the account's own address; step two, opened from that link, confirms and erases. No password
+ * is asked for, so it also works for accounts made with Google sign-in.
+ */
+function DeleteAccountPage() {
+  const { t, user, logout, config } = useStore();
+  const params = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [email, setEmail] = useState("");
+  const [understood, setUnderstood] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const address = email || user?.email || "";
+  const support = typeof config?.links.support_email === "string" ? config.links.support_email : "";
+  const request = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.requestAccountDeletion(address.trim());
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("err_generic"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.confirmAccountDeletion(token);
+      setDone(true);
+      if (user) logout();
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 400 ? t("del_link_bad") : err instanceof Error ? err.message : t("err_generic"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const kept = (
+    <>
+      <p>{t("del_what")}</p>
+      <p>{t("del_kept")}</p>
+    </>
+  );
+  return (
+    <AuthShell>
+      <p className="eyebrow">{t("del_eyebrow")}</p>
+      {done ? (
+        <>
+          <h1>{t("del_done_title")}</h1>
+          <p>{t("del_done_body")}</p>
+          <Link className="button button--dark button--full" href="/">
+            {t("del_home")} <span>↗</span>
+          </Link>
+        </>
+      ) : token ? (
+        <>
+          <h1>{t("del_confirm_title")}</h1>
+          {kept}
+          <label className="check">
+            <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} /> {t("del_confirm_check")}
+          </label>
+          <FormMessage message={error} tone="error" />
+          <button className="button button--dark button--full" disabled={busy || !understood} onClick={confirm}>
+            {busy ? t("del_deleting") : t("del_confirm_action")} <span>↗</span>
+          </button>
+          <p className="auth-switch">
+            <Link href={user ? "/account" : "/"}>{t("del_keep")}</Link>
+            {error && (
+              <>
+                {" · "}
+                <Link href="/account/delete">{t("request_new")}</Link>
+              </>
+            )}
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>{t("del_title")}</h1>
+          {kept}
+          {sent ? (
+            <FormMessage message={t("del_sent")} tone="success" />
+          ) : (
+            <form onSubmit={request}>
+              <p>{t("del_how")}</p>
+              <label>
+                {t("field_email_address")}
+                <input type="email" autoComplete="email" placeholder="you@example.com" dir="ltr" value={address} onChange={(e) => setEmail(e.target.value)} required />
+              </label>
+              <FormMessage message={error} tone="error" />
+              <button className="button button--dark button--full" disabled={busy}>
+                {busy ? t("sending") : t("del_send")} <span>↗</span>
+              </button>
+            </form>
+          )}
+          <p className="auth-switch">
+            <Link href={user ? "/account" : "/"}>{t("del_keep")}</Link>
+            {support && (
+              <>
+                {" · "}
+                {t("del_help")} <a href={`mailto:${support}`}>{support}</a>
+              </>
+            )}
+          </p>
+        </>
       )}
     </AuthShell>
   );
@@ -843,6 +959,11 @@ function Profile() {
           </button>
         </form>
         <ChangePassword />
+      </div>
+      <div className="account-delete">
+        <h3>{t("del_profile_title")}</h3>
+        <p>{t("del_profile_body")}</p>
+        <Link href="/account/delete">{t("del_profile_link")}</Link>
       </div>
     </>
   );

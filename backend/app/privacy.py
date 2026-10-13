@@ -1,17 +1,29 @@
 """Account deletion, required by the App Store (5.1.1(v)) and Google Play for any app with sign-up.
 
+Two ways in, both ending in the same erasure:
+- signed in, with the account's password (the app and the website's account pages);
+- by a link emailed to the account's address (the website's /account/delete page, which Google Play lists as
+  the place to ask for deletion without installing the app). This is also the only way for someone who signed
+  up with Google, who has no password to give.
+
 Deleting an account erases the person: their login, addresses, wishlist, bag, reviews, stock alerts,
 contact messages and newsletter subscription. Orders and returns are kept, because they are financial
 records a merchant must retain for tax and consumer law, but they are unlinked from the deleted user.
 Analytics events and admin records are unlinked rather than deleted so aggregate numbers stay correct."""
+import base64
+import hashlib
+import hmac
+import json
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from .config import get_settings
 from .database import get_db
 from .models import (AdminAction, AnalyticsEvent, CartAdjustment, CartItem, ContactMessage, InventoryMovement, MediaAsset,
                      NewsletterSubscriber, Order, PasswordReset, ReturnRequest, Review, ReviewVote, SavedAddress,
@@ -32,13 +44,78 @@ class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-@privacy_router.delete("/auth/me", status_code=204)
-def delete_account(data: DeleteAccountIn, background: BackgroundTasks, db: Db, user: User = Depends(current_user)):
-    if not verify_password(data.password, user.password_hash): raise HTTPException(403, "Password is incorrect")
+class DeleteRequestIn(BaseModel):
+    email: EmailStr
+
+
+class DeleteConfirmIn(BaseModel):
+    token: str = Field(min_length=20, max_length=600)
+
+
+DELETE_LINK_MINUTES = 60
+# One link per account every few minutes, so the form cannot be used to fill someone's inbox.
+DELETE_LINK_EVERY_SECONDS = 300
+delete_links_sent: dict[int, float] = {}
+
+
+def delete_token(user: User, expires: int) -> str:
+    """A link's proof: this account, until this moment. Signed with the server's key and bound to the account's
+    current credentials, so it stops working if the password changes and nobody can make one for another account."""
+    body = base64.urlsafe_b64encode(json.dumps({"sub": user.id, "exp": expires, "use": "delete-account"}, separators=(",", ":")).encode()).decode().rstrip("=")
+    signature = hmac.new(get_settings().secret_key.encode(), f"{body}.{user.password_hash}".encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{signature}"
+
+
+def user_for_delete_token(db: Session, token: str) -> User:
+    problem = HTTPException(400, "This link is not valid or has expired. Ask for a new one.")
+    try:
+        body, signature = token.split(".")
+        payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        if payload.get("use") != "delete-account" or int(payload["exp"]) < time.time(): raise ValueError
+        user = db.get(User, int(payload["sub"]))
+    except (ValueError, KeyError, TypeError): raise problem from None
+    if user is None or not hmac.compare_digest(token, delete_token(user, int(payload["exp"]))): raise problem
+    return user
+
+
+def refuse_if_staff(db: Session, user: User) -> StaffMember | None:
     if user.is_admin: raise HTTPException(409, "Administrator accounts must be removed by another administrator")
     member = db.get(StaffMember, user.id)
     if member and member.active:
         raise HTTPException(409, "Ask the store owner to deactivate your staff access before deleting this account")
+    return member
+
+
+@privacy_router.post("/auth/delete-request", status_code=202)
+def request_account_deletion(data: DeleteRequestIn, background: BackgroundTasks, db: Db):
+    """Emails a deletion link to the account's own address. The answer is the same whether or not the address has
+    an account, so the form cannot be used to find out who shops here."""
+    user = db.scalar(select(User).where(User.email == data.email.lower()))
+    if user and not user.is_admin and time.monotonic() - delete_links_sent.get(user.id, -DELETE_LINK_EVERY_SECONDS) >= DELETE_LINK_EVERY_SECONDS:
+        delete_links_sent[user.id] = time.monotonic()
+        token = delete_token(user, int(time.time()) + DELETE_LINK_MINUTES * 60)
+        link = f"{get_settings().public_url.rstrip('/')}/account/delete?token={token}"
+        background.add_task(send_email, user.email, *emails.account_delete_link(user.name, link, DELETE_LINK_MINUTES))
+    return {"message": f"If that address has an account, we have emailed it a link. The link works for {DELETE_LINK_MINUTES} minutes."}
+
+
+@privacy_router.post("/auth/delete-confirm", status_code=204)
+def confirm_account_deletion(data: DeleteConfirmIn, background: BackgroundTasks, db: Db):
+    """The link from the email, confirmed on the website: the account is erased."""
+    user = user_for_delete_token(db, data.token)
+    user_id = user.id
+    erase(db, user, refuse_if_staff(db, user), background)
+    delete_links_sent.pop(user_id, None)
+
+
+@privacy_router.delete("/auth/me", status_code=204)
+def delete_account(data: DeleteAccountIn, background: BackgroundTasks, db: Db, user: User = Depends(current_user)):
+    if not verify_password(data.password, user.password_hash): raise HTTPException(403, "Password is incorrect")
+    erase(db, user, refuse_if_staff(db, user), background)
+
+
+def erase(db: Session, user: User, member: StaffMember | None, background: BackgroundTasks) -> None:
+    """Erases the person (see the top of this file for what goes and what is kept)."""
     email, cart_key = user.email.lower(), f"user:{user.id}"
     # Built before the row is deleted; sent after the response, to the address that is about to be erased.
     goodbye = emails.account_deleted(user.name)

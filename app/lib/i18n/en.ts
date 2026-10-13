@@ -1585,6 +1585,28 @@ export const en = {
   skc_acc_last: "Latest on {date}.",
   skc_acc_open: "Open my diary",
 
+  // Deleting an account from the web by an emailed link (app/ui/account.tsx, /account/delete)
+  del_eyebrow: "ACCOUNT",
+  del_title: "Delete your account",
+  del_what: "Deleting your Kali account permanently removes your profile, saved addresses, wishlist, bag, reviews, skin diary, registered products, rewards points, stock alerts and newsletter subscription.",
+  del_kept: "Records of past orders and returns are kept, no longer linked to you, because we are legally required to keep sales records.",
+  del_how: "Enter the email address of your account. We will email you a link to confirm. Nothing is deleted until you open it and confirm.",
+  del_send: "Email me the link",
+  del_sent: "If that address has an account, we have emailed it a link. It works for 60 minutes.",
+  del_confirm_title: "Delete this account?",
+  del_confirm_check: "I understand my account will be permanently deleted. This cannot be undone.",
+  del_confirm_action: "Delete my account permanently",
+  del_deleting: "Deleting…",
+  del_done_title: "Your account has been deleted.",
+  del_done_body: "We have emailed you a confirmation. You are welcome back any time.",
+  del_home: "Back to the shop",
+  del_keep: "Keep my account",
+  del_link_bad: "This link is not valid or has expired.",
+  del_help: "Need help?",
+  del_profile_title: "Delete account",
+  del_profile_body: "Permanently delete your account and your personal data.",
+  del_profile_link: "Delete my account",
+
   // The advertising question, when the store asks before loading its ad pixels (app/ui/consent.tsx)
   cns_label: "Advertising cookies",
   cns_text: "We use Meta and TikTok pixels to measure our ads and to show you the products you looked at. They only run if you agree.",

@@ -504,9 +504,9 @@ export const SETTING_DEFAULTS: Record<string, unknown> = {
     ]
   },
   "links": {
-    "support_email": "hello@kalicosmetics.com",
-    "privacy_email": "privacy@kalicosmetics.com",
-    "accessibility_email": "accessibility@kalicosmetics.com",
+    "support_email": "support@kalicosmetic.com",
+    "privacy_email": "support@kalicosmetic.com",
+    "accessibility_email": "support@kalicosmetic.com",
     "social": [
       {
         "label": "Instagram",
@@ -776,7 +776,7 @@ export const SETTING_DEFAULTS: Record<string, unknown> = {
         "label": "Share Kali on Facebook",
         "icon": "facebook",
         "kind": "social",
-        "url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkalicosmetics.com"
+        "url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkalicosmetic.com"
       }
     ]
   },

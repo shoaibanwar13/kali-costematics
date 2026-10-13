@@ -412,6 +412,11 @@ img { max-width: 100%; }
 .forgot { justify-self: end; margin-top: -8px; border-bottom: 1px solid; font-size: 9px; text-transform: uppercase; }
 .auth-switch { margin-top: 25px; font-size: 11px; }
 .auth-switch a { border-bottom: 1px solid; font-weight: 700; }
+.auth-form .check { display: flex; align-items: flex-start; gap: 10px; margin: 18px 0; font-size: 12px; line-height: 1.5; text-transform: none; letter-spacing: 0; }
+.account-delete { margin-top: 44px; padding-top: 26px; border-top: 1px solid var(--line); }
+.account-delete h3 { margin: 0 0 8px; }
+.account-delete p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.account-delete a { border-bottom: 1px solid; font-size: 12px; font-weight: 700; color: var(--danger); }
 .account-page { min-height: 720px; display: grid; grid-template-columns: 290px 1fr; }
 .account-nav { padding: 70px 35px; border-inline-end: 1px solid var(--line); background: var(--ivory); }
 .account-nav h1 { margin: 0 0 45px; font-family: var(--serif); font-size: 50px; font-weight: 400; }

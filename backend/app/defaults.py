@@ -98,7 +98,7 @@ LOYALTY = {
         {"key": "instagram", "points": 20, "label": "Follow us on Instagram", "icon": "instagram", "kind": "social"},
         {"key": "tiktok", "points": 20, "label": "Follow us on TikTok", "icon": "tiktok", "kind": "social"},
         {"key": "facebook", "points": 20, "label": "Share Kali on Facebook", "icon": "facebook", "kind": "social",
-         "url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkalicosmetics.com"},
+         "url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkalicosmetic.com"},
     ],
 }
 
@@ -258,8 +258,8 @@ NAV = {
 }
 
 LINKS = {
-    "support_email": "hello@kalicosmetics.com", "privacy_email": "privacy@kalicosmetics.com",
-    "accessibility_email": "accessibility@kalicosmetics.com",
+    "support_email": "support@kalicosmetic.com", "privacy_email": "support@kalicosmetic.com",
+    "accessibility_email": "support@kalicosmetic.com",
     "social": [{"label": "Instagram", "url": "https://instagram.com"},
                {"label": "TikTok", "url": "https://tiktok.com"},
                {"label": "Pinterest", "url": "https://pinterest.com"}],

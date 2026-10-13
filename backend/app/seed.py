@@ -737,7 +737,7 @@ PAGES = [
              {"title": "Information we collect", "body": "We collect details you provide at checkout, when creating an account, joining our list or contacting customer care."},
              {"title": "How we use information", "body": "We use it to fulfil orders, provide support, improve the experience and send marketing only where you have opted in."},
              {"title": "Cookies and analytics", "body": "Essential cookies keep the store working. Optional analytics and personalisation cookies are controlled through your preferences."},
-             {"title": "Your rights", "body": "You can request access, correction, deletion or a portable copy of your personal data by contacting privacy@kalicosmetics.com."}]),
+             {"title": "Your rights", "body": "You can request access, correction, deletion or a portable copy of your personal data by contacting support@kalicosmetic.com."}]),
     dict(slug="terms", sort=3, eyebrow="THE AGREEMENT", title="Terms & conditions", intro="The practical rules that govern use of the Kali website and store.",
          bg_hex="#f4efe9", text_hex="#171214", sections=[
              {"title": "Orders", "body": "An order is accepted when we send dispatch confirmation. We may cancel an order where stock, pricing or payment information is incorrect."},
@@ -749,7 +749,7 @@ PAGES = [
              {"title": "Our standard", "body": "We aim to conform to WCAG 2.2 Level AA and review new features for keyboard, screen-reader, zoom and contrast support."},
              {"title": "What the kit includes", "body": "Visible focus states, semantic headings, labelled controls, reduced-motion support, responsive type and touch-friendly targets."},
              {"title": "Need another format?", "body": "Customer care can provide product and policy information in an alternative format. Tell us what works best for you."},
-             {"title": "Feedback", "body": "If anything blocks your visit, email accessibility@kalicosmetics.com with the page and issue. We respond within two business days."}]),
+             {"title": "Feedback", "body": "If anything blocks your visit, email support@kalicosmetic.com with the page and issue. We respond within two business days."}]),
     dict(slug="our-story", sort=5, eyebrow="KALI, SINCE 2021", title="Not another beauty standard.",
          intro="Kali began with a frustration: makeup was still talking about fixing people.",
          body="\"I wanted Kali to feel like the best conversation in the room: honest, intelligent and impossible to ignore.\" - AMARA KALI, FOUNDER & CREATIVE DIRECTOR",
@@ -795,7 +795,7 @@ PAGES = [
     dict(slug="contact", sort=10, eyebrow="TALK TO A HUMAN", title="We're here.",
          intro="Shade question, order issue or just want to say hello? Choose the quickest route.",
          bg_hex="#f4efe9", text_hex="#171214", image_url="/media/pages/contact-care.png", sections=[
-             {"eyebrow": "Email us", "title": "hello@kalicosmetics.com", "body": "Reply within 1 business day."},
+             {"eyebrow": "Email us", "title": "support@kalicosmetic.com", "body": "Reply within 1 business day."},
              {"eyebrow": "Live chat", "title": "Mon-Fri · 9 AM-6 PM", "body": "Start a conversation."},
              {"eyebrow": "Visit us", "title": "Find a Kali stockist", "body": "Locations and hours."}]),
     dict(slug="faq", sort=11, eyebrow="ANSWERS, CLEARLY", title="Frequently asked.",

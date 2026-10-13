@@ -612,7 +612,7 @@ export function Contact({ notFound }: { notFound: ReactNode }) {
       setBusy(false);
     }
   };
-  const supportEmail = config?.links.support_email ?? "hello@kalicosmetics.com";
+  const supportEmail = config?.links.support_email ?? "support@kalicosmetic.com";
   const hrefFor = (index: number) => (index === 0 ? `mailto:${supportEmail}` : index === 1 ? "#contact-form" : "/stores");
   return (
     <WithPage slug="contact" notFound={notFound} className="contact-page">

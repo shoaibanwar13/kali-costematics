@@ -34,6 +34,7 @@ from .google_browser import browser_google_router
 from .inventory import ensure_all_levels
 from .purchases import purchases_router
 from .privacy import privacy_router
+from .reports import reports_router
 from .promotions import promotions_router
 from .reviews import reviews_router
 from .search import search_router
@@ -176,6 +177,7 @@ app.include_router(operations_router, prefix=settings.api_prefix)
 app.include_router(staff_router, prefix=settings.api_prefix)
 app.include_router(invitation_router, prefix=settings.api_prefix)
 app.include_router(privacy_router, prefix=settings.api_prefix)
+app.include_router(reports_router, prefix=settings.api_prefix)
 
 
 @app.get("/", include_in_schema=False)

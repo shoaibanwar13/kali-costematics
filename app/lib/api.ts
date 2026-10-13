@@ -967,6 +967,10 @@ export const api = {
   forgotPassword: (email: string) => request<{ message: string }>("/auth/forgot-password", { method: "POST", json: { email } }),
   resetPassword: (token: string, password: string) =>
     request<{ message: string }>("/auth/reset-password", { method: "POST", json: { token, password } }),
+  /** Emails a deletion link to the account's address; the answer is the same whether or not the address has an account. */
+  requestAccountDeletion: (email: string) => request<{ message: string }>("/auth/delete-request", { method: "POST", json: { email } }),
+  /** The emailed link, confirmed: the account is erased. */
+  confirmAccountDeletion: (token: string) => request<void>("/auth/delete-confirm", { method: "POST", json: { token } }),
   updateMe: (body: { name: string; email?: string; current_password?: string }) => request<User>("/auth/me", { method: "PATCH", json: body }),
   changePassword: (current_password: string, new_password: string) =>
     request<{ message: string }>("/auth/change-password", { method: "POST", json: { current_password, new_password } }),

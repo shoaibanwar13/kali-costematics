@@ -1581,6 +1581,28 @@ export const fr: Dictionary = {
   skc_acc_last: "Dernière le {date}.",
   skc_acc_open: "Ouvrir mon journal",
 
+  // Deleting an account from the web by an emailed link (app/ui/account.tsx, /account/delete)
+  del_eyebrow: "COMPTE",
+  del_title: "Supprimer votre compte",
+  del_what: "La suppression de votre compte Kali efface définitivement votre profil, vos adresses, votre liste de souhaits, votre panier, vos avis, votre journal de peau, vos produits enregistrés, vos points de fidélité, vos alertes de stock et votre abonnement à la newsletter.",
+  del_kept: "Les traces des commandes et retours passés sont conservées, sans lien avec vous, car la loi nous oblige à garder nos registres de vente.",
+  del_how: "Saisissez l'adresse e-mail de votre compte. Nous vous enverrons un lien de confirmation. Rien n'est supprimé tant que vous ne l'ouvrez pas pour confirmer.",
+  del_send: "Recevoir le lien par e-mail",
+  del_sent: "Si un compte existe à cette adresse, nous lui avons envoyé un lien. Il est valable 60 minutes.",
+  del_confirm_title: "Supprimer ce compte ?",
+  del_confirm_check: "Je comprends que mon compte sera définitivement supprimé. Cette action est irréversible.",
+  del_confirm_action: "Supprimer définitivement mon compte",
+  del_deleting: "Suppression…",
+  del_done_title: "Votre compte a été supprimé.",
+  del_done_body: "Nous vous avons envoyé une confirmation par e-mail. Vous serez toujours les bienvenus.",
+  del_home: "Retour à la boutique",
+  del_keep: "Garder mon compte",
+  del_link_bad: "Ce lien n'est pas valide ou a expiré.",
+  del_help: "Besoin d'aide ?",
+  del_profile_title: "Supprimer le compte",
+  del_profile_body: "Supprimez définitivement votre compte et vos données personnelles.",
+  del_profile_link: "Supprimer mon compte",
+
   // The advertising question, when the store asks before loading its ad pixels (app/ui/consent.tsx)
   cns_label: "Cookies publicitaires",
   cns_text: "Nous utilisons les pixels Meta et TikTok pour mesurer nos publicités et vous montrer les produits que vous avez consultés. Ils ne s'activent que si vous êtes d'accord.",
