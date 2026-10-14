@@ -87,7 +87,9 @@ export function Shop({ route }: { route: string }) {
     : undefined;
   const catalog = useCatalog({ fixed: { collection, category: routeCategory }, defaultSort: "featured" });
   const banner = useApi("banners:shop_banner", () => api.banners("shop_banner"));
-  const shopBanner = banner.data?.[0];
+  // The shop banner sends people to the shade finder, so it is not shown on a page of only bags or jewellery.
+  const items = catalog.data?.items ?? [];
+  const shopBanner = items.length > 0 && items.every(isWearable) ? undefined : banner.data?.[0];
 
   const picked = catalog.filters.category.length === 1 ? catalog.filters.category[0] : undefined;
   const category = routeCategoryName ?? picked;
