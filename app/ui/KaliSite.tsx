@@ -15,7 +15,7 @@ import { useAuthenticityEnabled, VERIFY_ROUTE } from "./authenticity";
 import { BrandsIndex, BrandStore } from "./brands";
 import { GiftCardsPage, LineArt, lineDetail, lineHref, VipPage } from "./gifting";
 import { RewardsPage } from "./rewards";
-import { AccountIcon, BagIcon, SearchIcon } from "./icons";
+import { AccountIcon, BagIcon, HeartIcon, HomeIcon, SearchIcon, ShopIcon } from "./icons";
 import { InboxBell } from "./inbox";
 import { Advisor } from "./advisor";
 import { CartPage, Checkout, Confirmation, ProductPage, SearchPage, Shop, Wishlist } from "./commerce";
@@ -113,6 +113,8 @@ function withVerifyFooter(groups: { title: string; links: NavLink[] }[], show: b
 }
 
 const SEARCH_PANEL_ID = "site-search";
+/** The bottom bar's Search button opens the header's search panel. */
+const OPEN_SEARCH_EVENT = "kali:open-search";
 /** Where the header turns into the phone layout (as in globals.css and ui/mega-menu). */
 const PHONE = "(max-width: 760px)";
 
@@ -157,6 +159,14 @@ function Header() {
     setSearchAt(null);
     if (restoreFocus) searchButton.current?.focus();
   };
+  useEffect(() => {
+    const open = () => {
+      setMenu(false);
+      setSearchAt(pathname);
+    };
+    window.addEventListener(OPEN_SEARCH_EVENT, open);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, open);
+  }, [pathname]);
   const toggleSearch = () => {
     if (search) {
       closeSearch(false);
@@ -243,6 +253,44 @@ function Header() {
         {search && <SearchPanel id={SEARCH_PANEL_ID} toggle={searchButton} onClose={closeSearch} />}
       </header>
     </>
+  );
+}
+
+/** Phones only (CSS): the five places shoppers go most, within reach of a thumb. */
+function BottomNav({ route }: { route: string }) {
+  const { cartCount, setDrawerOpen, wishlistIds, t } = useStore();
+  const shop = route === "/shop" || route.startsWith("/collections/");
+  const badge = (count: number) =>
+    count > 0 && (
+      <span className="icon-badge" aria-hidden="true">
+        {count > 99 ? "99+" : count}
+      </span>
+    );
+  return (
+    <nav className="bottom-nav" aria-label={t("bottom_nav_label")}>
+      <Link href="/" className="bottom-nav__item" aria-current={route === "/" ? "page" : undefined}>
+        <HomeIcon />
+        <span>{t("bottom_home")}</span>
+      </Link>
+      <Link href="/shop" className="bottom-nav__item" aria-current={shop ? "page" : undefined}>
+        <ShopIcon />
+        <span>{t("bottom_shop")}</span>
+      </Link>
+      <button type="button" className="bottom-nav__item" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))} aria-haspopup="dialog">
+        <SearchIcon />
+        <span>{t("header_search")}</span>
+      </button>
+      <Link href="/wishlist" className="bottom-nav__item" aria-current={route === "/wishlist" ? "page" : undefined} aria-label={t("bottom_saved_label", { count: wishlistIds.size })}>
+        <HeartIcon />
+        {badge(wishlistIds.size)}
+        <span>{t("bottom_saved")}</span>
+      </Link>
+      <button type="button" className="bottom-nav__item" onClick={() => setDrawerOpen(true)} aria-label={t("header_bag_label", { count: cartCount })}>
+        <BagIcon />
+        {badge(cartCount)}
+        <span>{t("header_bag")}</span>
+      </button>
+    </nav>
   );
 }
 
@@ -351,11 +399,22 @@ function Footer() {
 function CartDrawer() {
   const { drawerOpen, setDrawerOpen, cart, cartCount, updateQuantity, removeLine, cartBusy, money, t, config } = useStore();
   const close = () => setDrawerOpen(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setDrawerOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // The page behind stays still while the bag is open, and focus moves into the bag (and back after).
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    root.style.overflow = "hidden";
+    closeButton.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      root.style.overflow = before;
+      returnTo?.focus({ preventScroll: true });
+    };
   }, [drawerOpen, setDrawerOpen]);
   // No made-up threshold while the store's settings load (it would be in the wrong currency).
   const threshold = config?.commerce.free_shipping_threshold ?? 0;
@@ -370,7 +429,7 @@ function CartDrawer() {
           <h2>
             {t("cart_title", "Your bag")} <span>{cartCount}</span>
           </h2>
-          <button onClick={close}>{t("close")} ×</button>
+          <button ref={closeButton} onClick={close}>{t("close")} ×</button>
         </div>
         {!cart || cart.items.length === 0 ? (
           <div className="drawer-empty">
@@ -579,6 +638,7 @@ export default function KaliSite({ route, embed: embedParam = false }: { route: 
         </Suspense>
       </div>
       {!standalone && <Footer />}
+      {!standalone && <BottomNav route={normalizedRoute} />}
       {!standalone && <Advisor route={normalizedRoute} />}
       {!embed && <CartDrawer />}
       {!embed && <ConsentBanner />}

@@ -715,14 +715,19 @@ export function MegaMenu({
                 }}
                 href={link.route}
                 className="main-nav__link mega-trigger"
-                aria-expanded={mobile ? undefined : current === id}
-                aria-controls={mobile ? undefined : panelId(id)}
+                aria-expanded={mobile ? expanded === id : current === id}
+                aria-controls={mobile ? listId(id) : panelId(id)}
                 onPointerEnter={(event) => hover(event, id)}
                 onPointerLeave={leave}
                 onFocus={(event) => focusTrigger(event, id)}
                 onBlur={(event) => blurItem(event, id)}
                 onKeyDown={(event) => triggerKey(event, id)}
-                onClick={navigate}
+                onClick={(event) => {
+                  // On a phone the name opens its section (with "See all" at the top) instead of leaving the menu.
+                  if (!mobile) return navigate();
+                  event.preventDefault();
+                  toggleSection(id);
+                }}
               >
                 {name}
               </Link>
@@ -730,6 +735,9 @@ export function MegaMenu({
                 <span className="sr-only">{t("mega_more", { name })}</span>
               </button>
               <div id={listId(id)} className="mega-list" hidden={expanded !== id}>
+                <Link className="mega-list__all" href={link.route} onClick={navigate}>
+                  {t("mega_see_all", { name })} <span aria-hidden="true">↗</span>
+                </Link>
                 {id === "shop" ? <ShopList model={shop} onNavigate={navigate} /> : <DiscoverList model={discover} onNavigate={navigate} />}
               </div>
             </div>

@@ -33,8 +33,35 @@ function browserApiBase(): string {
 
 export const API_BASE = browserApiBase();
 
-/** Resolve database media paths against the API host, not the Next.js frontend host. */
-export function mediaUrl(value: string | null | undefined): string {
+/** The widths the backend's resizer makes (backend/app/images.py). */
+const RESIZE_WIDTHS = [320, 480, 640, 828, 1080, 1280, 1600, 1920];
+
+/**
+ * Resolve database media paths against the API host, not the Next.js frontend host. Photos (png, jpg, webp)
+ * under /media come back as a resized WebP copy at most `width` pixels wide (GET /api/v1/img/{width}/...), so
+ * no page downloads a camera-sized original: a 3.4 MB hero PNG becomes about 200 KB. `null` keeps the original.
+ */
+export function mediaUrl(value: string | null | undefined, width: number | null = 1600): string {
+  const url = resolveMedia(value);
+  return width ? resizedMedia(url, width) : url;
+}
+
+function resizedMedia(url: string, width: number): string {
+  try {
+    const parsed = new URL(url);
+    // The host that serves /media also serves the API (one origin behind the gateway). The API base is relative
+    // in the browser ("/api/v1") and internal on the server ("http://backend:8000/api/v1"), so only its path is
+    // used: the result must be identical in both, or hydration keeps the server's src.
+    const apiPath = new URL(API_BASE, "http://placeholder").pathname.replace(/\/$/, "");
+    if (parsed.search || !parsed.pathname.startsWith("/media/") || !/\.(png|jpe?g|webp)$/i.test(parsed.pathname)) return url;
+    const size = RESIZE_WIDTHS.find((option) => option >= width) ?? RESIZE_WIDTHS[RESIZE_WIDTHS.length - 1];
+    return `${parsed.origin}${apiPath}/img/${size}/${parsed.pathname.slice("/media/".length)}`;
+  } catch {
+    return url;
+  }
+}
+
+function resolveMedia(value: string | null | undefined): string {
   if (!value || value.startsWith("data:")) return value ?? "";
   if (/^https?:\/\//i.test(value)) {
     // The API builds absolute media links from the host it was called on; a loopback one is unreachable
@@ -508,6 +535,9 @@ export type Banner = Art & {
   eyebrow: string | null;
   headline: string;
   subhead: string | null;
+  campaign_label: string | null;
+  campaign_title: string | null;
+  campaign_note: string | null;
   cta_label: string | null;
   cta_route: string | null;
   cta_label_2: string | null;
@@ -1009,7 +1039,8 @@ export const api = {
   paymentIntent: (body: { cart_key: string; email: string }) => request<PaymentIntent>("/payments/intents", { method: "POST", json: body }),
   checkout: (body: {
     cart_key: string;
-    email: string;
+    /** Optional: cash-on-delivery orders need only the phone number. */
+    email?: string;
     shipping_address: Address;
     payment_method: "card" | "paypal" | "cod" | "gift_card";
     payment_intent_id?: string | null;

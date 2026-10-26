@@ -9,11 +9,13 @@ import stripe
 from fastapi import HTTPException
 
 from .config import get_settings
-from .money import to_amount
+from .money import store_currency, to_amount
 
 
 def send_email(to: str, subject: str, body: str, html: str | None = None, *, channel: str = "support") -> None:
     """Send through the support mailbox, or explicitly through orders for order updates."""
+    # An order placed with a phone number only has no address to write to.
+    if not (to or "").strip(): return
     settings = get_settings()
     if channel not in ("support", "orders"):
         raise ValueError(f"Unknown email channel: {channel}")
@@ -50,17 +52,19 @@ def refund_payment(intent_id: str, amount_cents: int, reference: str) -> str:
     return refund.id
 
 
-def create_payment_intent(amount_cents: int, cart_key: str, email: str) -> dict:
+def create_payment_intent(amount_cents: int, cart_key: str, email: str | None) -> dict:
     settings = get_settings()
     if not settings.stripe_secret_key:
         raise HTTPException(503, "Stripe is not configured")
     stripe.api_key = settings.stripe_secret_key
+    # Stripe takes the store currency in minor units (cents, paisa), which is how amounts are stored.
+    currency = store_currency()[0].lower()
     intent = stripe.PaymentIntent.create(
-        amount=amount_cents, currency="usd", receipt_email=email,
+        amount=amount_cents, currency=currency, **({"receipt_email": email} if email else {}),
         automatic_payment_methods={"enabled": True}, metadata={"cart_key": cart_key},
         idempotency_key=f"kali-cart-{hashlib.sha256(f'{cart_key}:{amount_cents}'.encode()).hexdigest()}",
     )
-    return {"payment_intent_id": intent.id, "client_secret": intent.client_secret, "amount": to_amount(amount_cents), "currency": "usd"}
+    return {"payment_intent_id": intent.id, "client_secret": intent.client_secret, "amount": to_amount(amount_cents), "currency": currency}
 
 
 def verify_payment(intent_id: str, expected_cents: int) -> None:

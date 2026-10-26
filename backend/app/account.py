@@ -9,6 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from . import defaults, emails
+from .contact import matches as matches_contact
 from .config import get_settings
 from .inventory import change_stock, main_branch
 from .rbac import require_online_branch, require_permission
@@ -162,7 +163,7 @@ def already_returned(db: Session, order_item_id: int) -> int:
 
 def load_order(db: Session, number: str, email: str | None, user: User | None) -> Order:
     order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.number == number.upper()))
-    owns = order is not None and ((user is not None and order.user_id == user.id) or (email is not None and order.email == email.lower()))
+    owns = order is not None and ((user is not None and order.user_id == user.id) or matches_contact(order, email))
     if not owns: raise HTTPException(404, "Order not found")
     return order
 

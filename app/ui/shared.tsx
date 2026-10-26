@@ -46,7 +46,7 @@ export function ProductArt({ product, large = false }: { product: Pick<Product, 
     return (
       <div className={`product-art product-art--photo ${large ? "product-art--large" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- media is served by the API host */}
-        <img src={mediaUrl(product.image_url)} alt={product.name} loading="lazy" />
+        <img src={mediaUrl(product.image_url, 828)} alt={product.name} loading="lazy" />
       </div>
     );
   }
@@ -158,6 +158,8 @@ export function ProductCard({ product }: { product: Product }) {
   const badge = product.badge ?? (product.is_new ? t("badge_new_card") : product.is_bestseller ? t("badge_bestseller_card") : null);
   const extraShades = Math.max(0, shadeVariants.length - SWATCHES_SHOWN);
   const maxQuantity = Math.max(1, Math.min(MAX_QUANTITY, selected?.stock ?? MAX_QUANTITY));
+  // Phones show the swatches as dots too small to aim at, so a product in several shades opens its page to choose.
+  const chooseOnPhone = !sized && shadeVariants.length > 1;
 
   const add = async () => {
     if (!selected || soldOut || sized) return;
@@ -177,14 +179,14 @@ export function ProductCard({ product }: { product: Product }) {
         {shadePhoto ? (
           <div className="product-art product-art--photo">
             {/* eslint-disable-next-line @next/next/no-img-element -- media is served by the API host */}
-            <img src={mediaUrl(shadePhoto)} alt={`${product.name}, ${shown?.name ?? ""}`} loading="lazy" />
+            <img src={mediaUrl(shadePhoto, 828)} alt={`${product.name}, ${shown?.name ?? ""}`} loading="lazy" />
           </div>
         ) : (
           <ProductArt product={product} />
         )}
         {hoverPhoto && (
           // eslint-disable-next-line @next/next/no-img-element -- media is served by the API host
-          <img className="product-card__hover" src={mediaUrl(hoverPhoto)} alt="" loading="lazy" aria-hidden="true" />
+          <img className="product-card__hover" src={mediaUrl(hoverPhoto, 828)} alt="" loading="lazy" aria-hidden="true" />
         )}
         {!shadePhoto && interacted && shown?.shade_hex && <span className="product-card__smear" style={{ background: shown.shade_hex }} aria-hidden="true" />}
       </Link>
@@ -254,7 +256,15 @@ export function ProductCard({ product }: { product: Product }) {
             </Link>
           </div>
         ) : (
-        <div className="product-card__actions">
+        <>
+        {chooseOnPhone && (
+          <div className="product-card__actions product-card__actions--link product-card__actions--phone">
+            <Link className="card-add" href={`/product/${product.slug}`} aria-label={`${t(wearable ? "card_choose_colour" : "search_choose_shade")}: ${product.name}`}>
+              {t(wearable ? "card_choose_colour" : "search_choose_shade")}
+            </Link>
+          </div>
+        )}
+        <div className={chooseOnPhone ? "product-card__actions product-card__actions--desk" : "product-card__actions"}>
           <div className="card-qty" role="group" aria-label={t("card_quantity")}>
             <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1 || soldOut} aria-label={t("qty_decrease", { name: product.name })}>
               −
@@ -265,9 +275,15 @@ export function ProductCard({ product }: { product: Product }) {
             </button>
           </div>
           <button type="button" className="card-add" onClick={add} disabled={adding || soldOut || !selected}>
-            {soldOut ? t("sold_out") : adding ? t("adding") : t("card_add", { price: money(unit * quantity) })}
+            {soldOut ? t("sold_out") : adding ? t("adding") : (
+              <>
+                <span className="card-add__long">{t("card_add", { price: money(unit * quantity) })}</span>
+                <span className="card-add__short">{t("add_to_bag", "Add to bag")}</span>
+              </>
+            )}
           </button>
         </div>
+        </>
         )}
       </div>
     </article>
@@ -281,6 +297,23 @@ export function ProductGrid({ products, className = "product-grid" }: { products
         <ProductCard key={product.id} product={product} />
       ))}
     </div>
+  );
+}
+
+/** Category shortcuts in one row that scrolls sideways on phones; `active` is the current page's route. */
+export function CategoryChips({ categories, active, className = "category-chips" }: { categories: { name: string; slug: string; route: string | null }[]; active?: string; className?: string }) {
+  const { t } = useStore();
+  if (!categories.length) return null;
+  const chip = (href: string, label: string) => (
+    <Link key={href} href={href} className={active === href ? "category-chip category-chip--on" : "category-chip"} aria-current={active === href ? "page" : undefined}>
+      {label}
+    </Link>
+  );
+  return (
+    <nav className={className} aria-label={t("category_chips_label")}>
+      {chip("/shop", t("chips_all"))}
+      {categories.map((category) => chip(category.route ?? `/collections/${category.slug}`, category.name))}
+    </nav>
   );
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { anonymousId, track } from "../lib/analytics";
 import { api, ApiError, mediaUrl, type ProductDetail, type Review, type ReviewPage } from "../lib/api";
+import { usePhone } from "../lib/media";
 import { useApi, useStore, type Translate } from "../lib/store";
 import { FormMessage, Loading, ErrorState, shadeName, Stars } from "./shared";
 
@@ -35,6 +36,9 @@ export function Reviews({ product }: { product: ProductDetail }) {
   const [lightbox, setLightbox] = useState<{ photos: string[]; index: number } | null>(null);
   // Keep the last page on screen while the next filter combination loads, so the panel does not jump.
   const [stale, setStale] = useState<ReviewPage | null>(null);
+  // Phones: the summary and three reviews, then "See all", so the reviews do not bury the rest of the page.
+  const phone = usePhone();
+  const [allShown, setAllShown] = useState(false);
   const depth = passport?.depth ?? null;
   // The summary counts are product-wide (not filtered), so any loaded page says whether this depth has reviews.
   const depthCount = depth && stale ? (stale.summary.skin_tones[depth] ?? 0) : null;
@@ -220,10 +224,17 @@ export function Reviews({ product }: { product: ProductDetail }) {
                     )}
                   </div>
                 ) : (
-                  data.items.map((review) => <ReviewItem key={review.id} review={review} productId={product.id} onPhoto={(index) => setLightbox({ photos: review.photos, index })} />)
+                  (phone && !allShown ? data.items.slice(0, 3) : data.items).map((review) => (
+                    <ReviewItem key={review.id} review={review} productId={product.id} onPhoto={(index) => setLightbox({ photos: review.photos, index })} />
+                  ))
                 )}
               </div>
-              {data.pages > 1 && (
+              {phone && !allShown && data.items.length > 3 && (
+                <button type="button" className="button reviews-more" onClick={() => setAllShown(true)}>
+                  {t("rv_see_all_count", { count: data.total })} <span>↓</span>
+                </button>
+              )}
+              {data.pages > 1 && (!phone || allShown) && (
                 <nav className="pager" aria-label={t("rv_pages_label")}>
                   <button className="text-link" disabled={data.page <= 1} onClick={() => setFilters((c) => ({ ...c, page: c.page - 1 }))}>
                     {t("rv_newer")}

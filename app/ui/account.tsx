@@ -728,8 +728,8 @@ function GuestLookup({ initialNumber }: { initialNumber: string }) {
           <input placeholder="KALI-12345" dir="ltr" value={number} onChange={(e) => setNumber(e.target.value)} required minLength={4} />
         </label>
         <label>
-          {t("field_checkout_email")}
-          <input type="email" placeholder="you@example.com" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {t("field_checkout_contact")}
+          <input placeholder={t("ph_contact")} dir="ltr" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} required minLength={3} />
         </label>
         <button className="button button--dark">
           {t("track_submit")} <span>↗</span>

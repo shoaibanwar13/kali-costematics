@@ -140,18 +140,58 @@ export function WhatsAppFloat({ product }: { product?: { name: string; slug: str
 
 const digitsIn = (value: string) => value.replace(/\D/g, "").length;
 
-/** Why the phone field cannot be accepted, or null. Empty is fine unless updates on WhatsApp were asked for. */
-export function phoneProblem(phone: string, updates: boolean, t: Translate): string | null {
+/** Why the phone field cannot be accepted, or null. `required`: checkout, where the courier needs the number;
+ * otherwise empty is fine unless updates on WhatsApp were asked for. */
+export function phoneProblem(phone: string, updates: boolean, t: Translate, required = false): string | null {
   const value = phone.trim();
-  if (!value) return updates ? t("wa_updates_need_phone") : null;
+  if (!value) return required ? t("err_phone_required") : updates ? t("wa_updates_need_phone") : null;
   const count = digitsIn(value);
-  return count < 7 || count > 15 ? t("wa_phone_invalid") : null;
+  return count < 7 || count > 15 ? t(required ? "err_phone_invalid" : "wa_phone_invalid") : null;
 }
 
 /** The two checkout fields, for the form grid: the courier's phone number and "Send me order updates on WhatsApp". */
-export function CheckoutPhone({ phone, onPhone, updates, onUpdates }: { phone: string; onPhone: (value: string) => void; updates: boolean; onUpdates: (value: boolean) => void }) {
+export function CheckoutPhone({
+  phone,
+  onPhone,
+  updates,
+  onUpdates,
+  required = false,
+  error = null,
+}: {
+  phone: string;
+  onPhone: (value: string) => void;
+  updates: boolean;
+  onUpdates: (value: boolean) => void;
+  /** Checkout for cash on delivery: the courier calls this number, so it must be given. */
+  required?: boolean;
+  error?: string | null;
+}) {
   const { t } = useStore();
   const offered = useWhatsAppUpdates();
+  if (required) {
+    const described = ["wac-phone-hint", error ? "err-phone" : null].filter(Boolean).join(" ");
+    return (
+      <>
+        <label className="span-2">
+          {t("wa_phone_label_required")}
+          <input type="tel" name="phone" inputMode="tel" autoComplete="tel" enterKeyHint="next" dir="ltr" maxLength={40} placeholder="0300 1234567" value={phone} onChange={(event) => onPhone(event.target.value)} required aria-invalid={error ? true : undefined} aria-describedby={described} />
+          <small id="wac-phone-hint" className="field-hint">
+            {t("wa_phone_courier_hint")}
+          </small>
+          {error && (
+            <small id="err-phone" className="field-error">
+              {error}
+            </small>
+          )}
+        </label>
+        {offered && (
+          <label className="span-2 check wac-optin">
+            <input type="checkbox" checked={updates} onChange={(event) => onUpdates(event.target.checked)} /> {t("wa_updates_opt")}
+          </label>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <label className="span-2">

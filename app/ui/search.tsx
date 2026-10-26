@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { track } from "../lib/analytics";
 import { api, type Product, type SuggestResponse, type Suggestion } from "../lib/api";
+import { usePhone } from "../lib/media";
 import { useApi, useStore } from "../lib/store";
 import { isWearable, sizeVariants } from "../lib/wear";
 import { ChevronIcon, MenuIcon, SearchIcon } from "./icons";
@@ -24,6 +25,31 @@ const GROUP_TITLES: Record<Kind, string> = {
 /** The dropdown lists products first; the header panel reads left column (searches, categories, brands) then products. */
 const DROPDOWN_ORDER: Kind[] = ["product", "query", "category", "brand"];
 const PANEL_ORDER: Kind[] = ["query", "category", "brand", "product"];
+
+/** The shopper's last few searches, newest first, kept on this device. */
+const RECENT_KEY = "kali.recentSearches";
+const RECENT_MAX = 6;
+function readRecent(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string").slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+function writeRecent(terms: string[]) {
+  try {
+    if (terms.length) window.localStorage.setItem(RECENT_KEY, JSON.stringify(terms.slice(0, RECENT_MAX)));
+    else window.localStorage.removeItem(RECENT_KEY);
+  } catch {
+    /* private mode: nothing is remembered */
+  }
+}
+export function rememberSearch(term: string) {
+  const clean = term.trim().toLowerCase();
+  if (clean.length < 2) return;
+  writeRecent([clean, ...readRecent().filter((item) => item !== clean)]);
+}
 
 function optionsOf(kind: Kind, data: SuggestResponse): Option[] {
   if (kind === "product") return data.products.map((product) => ({ kind, value: product.slug, href: `/product/${product.slug}`, label: product.name, product }));
@@ -90,6 +116,7 @@ function useSuggest({
 
   const choose = (option: Option) => {
     track("search_suggest_click", { kind: option.kind, value: option.value.slice(0, 100), query: term.slice(0, 100) });
+    if (option.kind === "query") rememberSearch(option.value);
     setOpen(false);
     setActive(-1);
     onNavigate?.();
@@ -377,7 +404,11 @@ export function SearchPanel({ id, toggle, onClose }: { id: string; toggle: RefOb
   });
   const [query, setQuery] = useState("");
   const inputId = `${id}-input`;
-  const suggest = useSuggest({ id: inputId, value: query, onChange: setQuery, onNavigate: () => onClose(false), limit: 6, order: PANEL_ORDER, persistent: true });
+  // Phones list products first: on a narrow screen they are what people came for.
+  const phone = usePhone();
+  const suggest = useSuggest({ id: inputId, value: query, onChange: setQuery, onNavigate: () => onClose(false), limit: 6, order: phone ? DROPDOWN_ORDER : PANEL_ORDER, persistent: true });
+  // The panel only opens after a tap, so the device's list can be read straight away.
+  const [recent, setRecent] = useState<string[]>(readRecent);
   const avoid = [...activeAvoid].sort();
   const trending = useApi(`trending:${avoid.join(",")}`, () => api.trending(10, 8, avoid));
 
@@ -400,17 +431,24 @@ export function SearchPanel({ id, toggle, onClose }: { id: string; toggle: RefOb
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    rememberSearch(query);
     onClose(false);
     router.push(`/search?q=${encodeURIComponent(query.trim())}`);
   };
-  const pick = (kind: "popular" | "trending", value: string) => {
+  const pick = (kind: "popular" | "trending" | "recent", value: string) => {
     track("search_suggest_click", { kind, value: value.slice(0, 100), query: suggest.term.slice(0, 100) });
+    if (kind !== "trending") rememberSearch(value);
     onClose(false);
+  };
+  const clearRecent = () => {
+    writeRecent([]);
+    setRecent([]);
   };
 
   // The API's list already includes the merchant's popular searches; they stand in if it cannot be reached.
   const popular = trending.data?.queries ?? (trending.error ? (config?.search.popular ?? []).map((term) => term.toLowerCase()) : []);
   const showResults = suggest.term.length >= 2 && suggest.data !== null;
+  const corrected = showResults && suggest.data?.corrected_query && suggest.data.corrected_query.toLowerCase() !== suggest.term.toLowerCase() ? suggest.data.corrected_query : null;
   const renderGroup = (kind: Kind) => {
     const group = suggest.groups.find((item) => item.kind === kind);
     if (!group || !group.options.length) return null;
@@ -466,15 +504,30 @@ export function SearchPanel({ id, toggle, onClose }: { id: string; toggle: RefOb
         </form>
         <div className="search-results" hidden={!showResults}>
           <div id={`${inputId}-listbox`} role="listbox" aria-label={t("search_suggestions_label")} className="search-results__list">
+            {phone && (
+              <div role="presentation" className="search-results__products">
+                {renderGroup("product")}
+              </div>
+            )}
             <div role="presentation" className="search-results__side">
               {renderGroup("query")}
               {renderGroup("category")}
               {renderGroup("brand")}
             </div>
-            <div role="presentation" className="search-results__products">
-              {renderGroup("product")}
-            </div>
+            {!phone && (
+              <div role="presentation" className="search-results__products">
+                {renderGroup("product")}
+              </div>
+            )}
           </div>
+          {corrected && (
+            <p className="search-results__corrected">
+              {t("search_did_you_mean")}{" "}
+              <Link href={`/search?q=${encodeURIComponent(corrected)}`} onClick={() => pick("popular", corrected)}>
+                {corrected}
+              </Link>
+            </p>
+          )}
           {showResults && !suggest.options.length && <p className="search-results__empty">{t("search_no_suggestions", { query: suggest.term })}</p>}
           {showResults && (
             <Link className="text-link search-results__all" href={`/search?q=${encodeURIComponent(suggest.term)}`} onClick={() => onClose(false)}>
@@ -482,8 +535,28 @@ export function SearchPanel({ id, toggle, onClose }: { id: string; toggle: RefOb
             </Link>
           )}
         </div>
-        {!showResults && (
+        {/* Before typing, and when nothing matches: recent and popular searches and what is trending, never a dead end. */}
+        {(!showResults || !suggest.options.length) && (
           <div className="search-panel__intro">
+            {recent.length > 0 && !showResults && (
+              <section className="search-popular search-recent" aria-labelledby={`${id}-recent`}>
+                <h2 className="mega-heading" id={`${id}-recent`}>
+                  {t("search_recent_title")}
+                  <button type="button" className="search-recent__clear" onClick={clearRecent}>
+                    {t("search_recent_clear")}
+                  </button>
+                </h2>
+                <ul>
+                  {recent.map((term) => (
+                    <li key={term}>
+                      <Link href={`/search?q=${encodeURIComponent(term)}`} onClick={() => pick("recent", term)}>
+                        {term}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {popular.length > 0 && (
               <section className="search-popular" aria-labelledby={`${id}-popular`}>
                 <h2 className="mega-heading" id={`${id}-popular`}>

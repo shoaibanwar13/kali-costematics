@@ -29,6 +29,19 @@ function writeStorage(key: string, value: string | null) {
   }
 }
 
+/** Guests' saved products, kept on this device until they sign in (then moved onto the account). */
+const GUEST_WISHLIST_KEY = "kali.guestWishlist";
+export type SavedOnDevice = { id: number; slug: string };
+export function readGuestWishlist(): SavedOnDevice[] {
+  try {
+    const parsed: unknown = JSON.parse(readStorage(GUEST_WISHLIST_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((item): item is SavedOnDevice => typeof item?.id === "number" && typeof item?.slug === "string") : [];
+  } catch {
+    return [];
+  }
+}
+const guestWishlistIds = () => new Set(readGuestWishlist().map((item) => item.id));
+
 function newGuestKey(): string {
   const random = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return `guest-${random}`;
@@ -272,7 +285,7 @@ export function KaliProvider({ children }: { children: ReactNode }) {
     writeStorage(TOKEN_KEY, null);
     setSession({ token: null, cartKey: guestKey() });
     setUser(null);
-    setWishlistIds(new Set());
+    setWishlistIds(guestWishlistIds());
   }, []);
 
   const loadWishlist = useCallback(async () => {
@@ -393,7 +406,10 @@ export function KaliProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       setAvoidPausedState(readSession(AVOID_PAUSED_KEY) === "1");
       if (signedIn) loadAccountPassport();
-      else loadLocalPassport();
+      else {
+        loadLocalPassport();
+        setWishlistIds(guestWishlistIds());
+      }
       await refreshCart();
       if (!cancelled) setReady(true);
     })();
@@ -424,6 +440,12 @@ export function KaliProvider({ children }: { children: ReactNode }) {
       } catch {
         setSession({ cartKey: `user:${signedIn.id}` });
         await refreshCart();
+      }
+      // Hearts tapped as a guest move onto the account.
+      const savedOnDevice = readGuestWishlist();
+      if (savedOnDevice.length) {
+        await Promise.allSettled(savedOnDevice.map((item) => api.addWishlist(item.id)));
+        writeStorage(GUEST_WISHLIST_KEY, null);
       }
       loadWishlist();
       loadAccountPassport();
@@ -650,8 +672,16 @@ export function KaliProvider({ children }: { children: ReactNode }) {
 
   const toggleWishlist = useCallback(
     async (product: Product): Promise<"added" | "removed" | "signin"> => {
-      if (!user) return "signin";
       const saved = wishlistIds.has(product.id);
+      if (!user) {
+        // Guests: kept on this device, and moved onto the account when they sign in.
+        const rest = readGuestWishlist().filter((item) => item.id !== product.id);
+        const next = saved ? rest : [{ id: product.id, slug: product.slug }, ...rest];
+        writeStorage(GUEST_WISHLIST_KEY, JSON.stringify(next));
+        setWishlistIds(new Set(next.map((item) => item.id)));
+        track(saved ? "wishlist_remove" : "wishlist_add", { product_id: product.id });
+        return saved ? "removed" : "added";
+      }
       try {
         if (saved) await api.removeWishlist(product.id);
         else await api.addWishlist(product.id);

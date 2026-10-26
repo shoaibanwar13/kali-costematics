@@ -3,7 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { track } from "../lib/analytics";
-import { api, type BrandFacet, type CatalogParams, type Facet, type ProductPage } from "../lib/api";
+import { api, type BrandFacet, type CatalogParams, type Facet, type Product, type ProductPage } from "../lib/api";
+import { usePhone } from "../lib/media";
 import { useApi, useStore } from "../lib/store";
 import { AvoidFacet, AvoidNotice } from "./avoid";
 import { ErrorState, Loading, ProductGrid } from "./shared";
@@ -126,7 +127,7 @@ export function useCatalog({ fixed = {}, q, defaultSort }: { fixed?: Fixed; q?: 
     const qs = writeParams(new URLSearchParams(params.toString()), next, defaultSort);
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
-  return { filters, navigate, products, data: products.data ?? stale, pinned: { category: Boolean(fixed.category), brand: Boolean(fixed.brand) } };
+  return { filters, navigate, products, data: products.data ?? stale, pinned: { category: Boolean(fixed.category), brand: Boolean(fixed.brand) }, params: apiParams, key };
 }
 
 type Catalog = ReturnType<typeof useCatalog>;
@@ -147,6 +148,11 @@ export function CatalogBrowser({
   const panelRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const count = activeCount(filters, pinned);
+  // Phones: "Load more" adds the next page under the products already shown, instead of page numbers.
+  const phone = usePhone();
+  const [more, setMore] = useState<{ key: string; items: Product[]; page: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const extra = more && more.key === catalog.key ? more : null;
 
   useEffect(() => {
     if (!open) return;
@@ -158,7 +164,14 @@ export function CatalogBrowser({
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Where the panel slides over the page (up to 900px wide), the page behind it stays still.
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    if (window.matchMedia("(max-width: 900px)").matches) root.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      root.style.overflow = before;
+    };
   }, [open]);
 
   const close = () => {
@@ -201,6 +214,20 @@ export function CatalogBrowser({
   if (filters.min_rating) chips.push({ key: "rating", label: t("rating_up", { rating: filters.min_rating }), remove: () => apply({ min_rating: "" }, "min_rating", "") });
 
   const total = data?.total ?? 0;
+  const lastPage = extra?.page ?? data?.page ?? 1;
+  const shown = data ? [...data.items, ...(extra?.items ?? []).filter((item) => !data.items.some((first) => first.id === item.id))] : [];
+  const loadMore = async () => {
+    if (!catalog.key) return;
+    setLoadingMore(true);
+    try {
+      const next = await api.products({ ...catalog.params, page: lastPage + 1 });
+      setMore({ key: catalog.key, items: [...(extra?.items ?? []), ...next.items], page: next.page });
+    } catch {
+      /* the button stays, so another tap tries again */
+    } finally {
+      setLoadingMore(false);
+    }
+  };
   return (
     <div className="catalog-browser">
       <div className="catalog-toolbar">
@@ -291,8 +318,16 @@ export function CatalogBrowser({
             products.error ? <ErrorState error={products.error} onRetry={products.reload} /> : <Loading label={t("loading_products")} />
           ) : data.items.length ? (
             <>
-              <ProductGrid products={data.items} className="product-grid product-grid--catalog product-grid--faceted" />
-              {data.pages > 1 && (
+              <ProductGrid products={shown} className="product-grid product-grid--catalog product-grid--faceted" />
+              {phone && lastPage < data.pages && (
+                <div className="load-more">
+                  <p>{t("load_more_count", { shown: shown.length, total })}</p>
+                  <button type="button" className="button" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore ? t("loading_ellipsis") : t("load_more")}
+                  </button>
+                </div>
+              )}
+              {!phone && data.pages > 1 && (
                 <nav className="pager" aria-label={t("pager_label")}>
                   <button className="text-link" disabled={data.page <= 1} onClick={() => goToPage(data.page - 1)}>
                     {t("pager_prev")}

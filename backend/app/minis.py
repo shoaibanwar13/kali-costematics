@@ -80,6 +80,8 @@ def issue_credits(db: Session, order: Order) -> list[tuple[str, emails.Message]]
     settings = cfg(db)
     if not settings.get("enabled", True) or order.payment_status != "paid" or order.status in ("cancelled", "refunded"): return []
     if db.scalar(select(DiscountCode.id).where(DiscountCode.source_order_id == order.id)): return []
+    # Credit is spent by the email it belongs to; an order placed with a phone number only has nowhere to send it.
+    if not order.email: return []
     total, good_for = 0, []
     for item in order.items:
         product = db.get(Product, item.product_id)

@@ -13,7 +13,7 @@ import { WhatsAppContact } from "./whatsapp";
 
 // Leaflet needs `window`, so the stockist map renders only in the browser.
 const StoreMap = dynamic(() => import("./store-map"), { ssr: false });
-import { Async, Emph, EmptyState, ErrorState, FormMessage, Loading, pad, ProductArt, ProductGrid, SectionHead } from "./shared";
+import { Async, CategoryChips, Emph, EmptyState, ErrorState, FormMessage, Loading, pad, ProductArt, ProductGrid, SectionHead } from "./shared";
 
 /** Loads a CMS page by slug and renders a 404 when the page is missing or unpublished. */
 function WithPage({ slug, notFound, className, children }: { slug: string; notFound: ReactNode; className: string; children: (page: ContentPage) => ReactNode }) {
@@ -75,25 +75,27 @@ function Hero({ banners }: { banners: Banner[] }) {
             </Link>
           )}
         </div>
-        <div className="hero__proofs" aria-label={t("home_hero_values_label")}>
-          <span>{t("home_hero_value_1")}</span>
-          <span>{t("home_hero_value_2")}</span>
-          <span>{t("home_hero_value_3")}</span>
-        </div>
+        {!banner.campaign_title && (
+          <div className="hero__proofs" aria-label={t("home_hero_values_label")}>
+            <span>{t("home_hero_value_1")}</span>
+            <span>{t("home_hero_value_2")}</span>
+            <span>{t("home_hero_value_3")}</span>
+          </div>
+        )}
       </div>
       <div className={`hero__art ${banner.image_url ? "hero__art--campaign" : ""}`} aria-label={t("home_hero_art_label")}>
         {banner.image_url ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="hero__photo" src={mediaUrl(banner.image_url)} alt={banner.eyebrow ? t("home_hero_alt_named", { name: banner.eyebrow }) : t("home_hero_alt")} />
+            <img className="hero__photo" src={mediaUrl(banner.image_url)} fetchPriority={index === 0 ? "high" : undefined} alt={banner.eyebrow ? t("home_hero_alt_named", { name: banner.eyebrow }) : t("home_hero_alt")} />
             <div className="hero__campaign-top" aria-hidden="true">
               <span>{t("home_hero_campaign")}</span>
               <span>{pad(index + 1)} / {pad(banners.length)}</span>
             </div>
             <div className="hero__campaign-card">
-              <span>{t("home_hero_card_eyebrow")}</span>
-              <strong><Lines text={t("home_hero_card_title")} /></strong>
-              <small>{t("home_hero_card_note")}</small>
+              <span>{banner.campaign_label || t("home_hero_card_eyebrow")}</span>
+              <strong><Lines text={banner.campaign_title || t("home_hero_card_title")} /></strong>
+              <small>{banner.campaign_note || t("home_hero_card_note")}</small>
             </div>
             <span className="hero__campaign-seal" aria-hidden="true">K</span>
           </>
@@ -221,6 +223,7 @@ export function Home() {
           const tickerText = data.ticker.map((item) => item.text).join(" ✦ ");
           return (
             <>
+              <CategoryChips categories={data.categories} className="category-chips category-chips--home" />
               <Hero banners={data.banners} />
               {tickerText && (
                 <div className="ticker" aria-hidden="true">

@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { anonymousId, track } from "../lib/analytics";
 import { pixelContext, pixelEvent, pixelPurchase } from "../lib/pixels";
 import { api, ApiError, mediaUrl, type Address, type Cart, type Order, type Product, type SavedAddress, type Variant } from "../lib/api";
+import { usePhone } from "../lib/media";
 import { isTryOnProduct } from "../lib/virtual-tryon/ProductMapper";
 import { rememberViewed } from "../lib/recent";
-import { useApi, useStore } from "../lib/store";
+import { readGuestWishlist, useApi, useStore } from "../lib/store";
 import { loadStripe, stripeAppearance, type StripeClient, type StripeElements, type StripePaymentElement } from "../lib/stripe";
 import { defaultSize, isWearable, labelledOption, optionLine, sizeVariants } from "../lib/wear";
 import { AvoidWarning } from "./avoid";
@@ -30,6 +31,7 @@ import {
   FormMessage,
   Loading,
   BrandMark,
+  CategoryChips,
   pad,
   ProductArt,
   ProductGrid,
@@ -81,7 +83,7 @@ export function Shop({ route }: { route: string }) {
   // Category collections (/collections/lips, or any category a merchant adds) keep their category fixed;
   // the panel filters within it. The server matches a category by name or slug, so the slug goes as is.
   const routeCategory = route.startsWith("/collections/") && !collection && segment ? segment : undefined;
-  const categories = useApi(routeCategory ? "categories" : null, () => api.categories());
+  const categories = useApi("categories", () => api.categories());
   const routeCategoryName = routeCategory
     ? (categories.data?.find((item) => item.slug.toLowerCase() === routeCategory || slugify(item.name) === routeCategory)?.name ?? titleFromSlug(routeCategory))
     : undefined;
@@ -102,6 +104,8 @@ export function Shop({ route }: { route: string }) {
         <h1>{title}</h1>
         <p>{minisTitle ? minisIntro : t("shop_intro")}</p>
       </div>
+      {/* The row's place is held while the categories load, so the products do not jump down. */}
+      {categories.data ? <CategoryChips categories={categories.data} active={route} /> : !categories.error && <div className="category-chips category-chips--pending" aria-hidden="true" />}
       <CatalogBrowser
         catalog={catalog}
         sorts={SHOP_SORTS}
@@ -142,6 +146,16 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
   const [pickedSize, setPickedSize] = useState<number | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
   const [aiTryingOn, setAiTryingOn] = useState(false);
+  // Phones: details start folded, and a buy bar follows the shopper while the page's own button is off screen.
+  const phone = usePhone();
+  const [addNode, setAddNode] = useState<HTMLButtonElement | null>(null);
+  const [buttonOffScreen, setButtonOffScreen] = useState(false);
+  useEffect(() => {
+    if (!addNode || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setButtonOffScreen(!entry.isIntersecting));
+    observer.observe(addNode);
+    return () => observer.disconnect();
+  }, [addNode]);
   const viewedId = product.data?.id;
   useEffect(() => {
     if (viewedId === undefined || !product.data) return;
@@ -156,6 +170,12 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
   const item = product.data;
   // A bag or a piece of jewellery: colours instead of shades, a details table, no formula talk, no Passport.
   const wearable = isWearable(item);
+  // The shade panel (a swatch, "Texture / Payoff") and the formula claim belong to makeup sold in shades. A
+  // product without shades (perfume, a bag) gets the plain gallery instead of a made-up dark "shade".
+  const plainGallery = wearable || item.shades.length === 0;
+  // "Vegan formula" and the "Kali performance formula" caption describe Kali's own formulas, not a stocked
+  // brand's perfume or a bag.
+  const ownFormula = !wearable && (!item.brand || item.brand.is_own);
   // Each shade is its own variant with its own stock. Open on the first shade that is in stock.
   const shadeVariants = (item.variants ?? []).filter((variant) => variant.shade_hex);
   const firstAvailable = Math.max(0, shadeVariants.findIndex((variant) => variant.available));
@@ -207,7 +227,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
   const activeThumb = photo ?? (selected?.image_url ? -1 : 0);
   const recommendations = (related.data?.items ?? []).filter((p) => p.id !== item.id).slice(0, 4);
   // "Vegan formula" and the like are about makeup, not about a handbag.
-  const perks = (config?.product.perks ?? ["Free shipping $60+", "30-day returns", "Vegan formula"]).filter((perk) => !wearable || !/formula/i.test(perk));
+  const perks = (config?.product.perks ?? ["Free shipping $60+", "30-day returns", "Vegan formula"]).filter((perk) => ownFormula || !/formula/i.test(perk));
   const specs = (item.specs ?? []).filter((spec) => spec.label && spec.value);
   // The AI try-on needs the store's switch, something worn and a photo of it to work from.
   const aiTryOn = Boolean(config?.flags?.ai_tryon_enabled) && wearable && Boolean(selected?.image_url || gallery[0] || item.image_url);
@@ -235,7 +255,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
         <b>{item.name}</b>
       </div>
       <section className="pdp-grid">
-        <div className={wearable ? (thumbs.length ? "pdp-gallery pdp-gallery--wear" : "pdp-gallery pdp-gallery--wear pdp-gallery--solo") : "pdp-gallery"}>
+        <div className={plainGallery ? (thumbs.length ? "pdp-gallery pdp-gallery--wear" : "pdp-gallery pdp-gallery--wear pdp-gallery--solo") : "pdp-gallery"}>
           <div className="pdp-gallery__main">
             <span className="pdp-index">{pad(Math.max(activeThumb, 0) + 1)} / {pad(Math.max(gallery.length, 1))}</span>
             {shownPhoto ? (
@@ -257,7 +277,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
             ) : (
               <ProductArt product={item} large />
             )}
-            {!wearable && <span className="pdp-claim">{t("pdp_claim")}</span>}
+            {!plainGallery && ownFormula && <span className="pdp-claim">{t("pdp_claim")}</span>}
           </div>
           {thumbs.length > 0 && (
             <div className="pdp-thumbs" role="group" aria-label={t("pdp_photos_label")}>
@@ -269,7 +289,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
               ))}
             </div>
           )}
-          {!wearable && <div className="pdp-gallery__detail">
+          {!plainGallery && <div className="pdp-gallery__detail">
             <div className="detail-swatch" style={{ background: item.shades[shade] ?? "#27151f" }} />
             <p>
               {t("pdp_texture")}
@@ -300,7 +320,6 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
             {item.old_price ? <s className="old-price">{money(item.old_price)}</s> : null}
             {money(unitPrice)}
           </p>
-          <p className="pdp-lead">{item.description}</p>
           <AvoidWarning conflicts={conflicts} />
           {item.shades.length > 0 && (
             <div className="shade-select">
@@ -423,7 +442,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
                 </div>
                 <WishToggle product={item} className="wish-toggle--inline" />
               </div>
-              <button className="button button--dark button--full" onClick={add} disabled={soldOut || adding}>
+              <button ref={setAddNode} className="button button--dark button--full" onClick={add} disabled={soldOut || adding}>
                 {soldOut ? (
                   t("sold_out")
                 ) : added ? (
@@ -438,6 +457,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
               </button>
             </>
           )}
+          <p className="pdp-lead">{item.description}</p>
           <MiniBlocks product={item} />
           <SkinCheckProductLink product={item} />
           <WhatsAppProductLine product={item} />
@@ -448,7 +468,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
           </div>
           <div className="pdp-accordions">
             {specs.length > 0 && (
-              <details open>
+              <details open={!phone}>
                 <summary>
                   {t("acc_details")} <span>+</span>
                 </summary>
@@ -463,7 +483,7 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
               </details>
             )}
             {item.what_it_does && (
-              <details open={specs.length === 0}>
+              <details open={!phone && specs.length === 0}>
                 <summary>
                   {t(wearable ? "acc_about" : "acc_what")} <span>+</span>
                 </summary>
@@ -498,6 +518,21 @@ export function ProductPage({ route, notFound }: { route: string; notFound: Reac
       )}
       <RecentlyViewed exclude={item.slug} />
       <WhatsAppFloat product={item} />
+      {/* Phones only (CSS): the price and "Add to bag" stay at hand while the page's own button is off screen. */}
+      {addNode && !soldOut && (
+        <div className={buttonOffScreen ? "pdp-sticky-buy pdp-sticky-buy--on" : "pdp-sticky-buy"} aria-hidden={!buttonOffScreen} inert={!buttonOffScreen}>
+          <div className="pdp-sticky-buy__text">
+            <b>{item.name}</b>
+            <span>
+              {optionText ? `${optionText} · ` : ""}
+              {money(unitPrice * quantity)}
+            </span>
+          </div>
+          <button type="button" className="button button--dark" onClick={add} disabled={adding}>
+            {added ? `${t("added_short")} ✓` : adding ? t("adding") : t("add_to_bag", "Add to bag")}
+          </button>
+        </div>
+      )}
     </main>
   );
 }
@@ -886,19 +921,24 @@ const EMPTY_FORM: CheckoutForm = {
   city: "",
   region: "",
   postal_code: "",
-  country: "US",
+  country: "PK",
   newsletter: false,
 };
 
+/** Pakistan first: the store delivers there, cash on delivery. */
 export const COUNTRIES = [
+  ["PK", "Pakistan"],
+  ["AE", "United Arab Emirates"],
+  ["GB", "United Kingdom"],
   ["US", "United States"],
   ["CA", "Canada"],
-  ["GB", "United Kingdom"],
   ["DE", "Germany"],
   ["FR", "France"],
-  ["AE", "United Arab Emirates"],
-  ["PK", "Pakistan"],
 ];
+/** Where a guest's last order number and contact are kept, so the confirmation can be reopened in a new tab. */
+const LAST_CONTACT_KEY = "kali.lastOrderContact";
+/** Required at checkout besides the phone (cash on delivery in Pakistan needs no email, province or postal code). */
+const REQUIRED_FIELDS = ["first_name", "last_name", "address", "city", "country"] as const;
 
 export function Checkout() {
   const { cart, ready, user, config, money, t, clearCartAfterOrder, refreshCart } = useStore();
@@ -907,6 +947,11 @@ export function Checkout() {
   const [form, setForm] = useState<CheckoutForm>(EMPTY_FORM);
   const [delivery, setDelivery] = useState("standard");
   const [error, setError] = useState<string | null>(null);
+  // One message per field, shown under it; the first one gets the focus.
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  // Phones: the order summary starts folded into one line, so the form is the first thing on screen.
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
   // For the courier, and where order updates go on WhatsApp when the shopper asks for them (never pre-ticked).
   const [phone, setPhone] = useState("");
@@ -1003,35 +1048,56 @@ export function Checkout() {
   }, [form.email, step, hasItems]);
 
   const field = (name: keyof CheckoutForm) => ({
+    name,
     value: String(form[name] ?? ""),
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `err-${name}` : undefined,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setForm((current) => ({ ...current, [name]: event.target.value }));
+      if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }));
       // Editing a saved address turns it into a new one (which can then be saved).
       if (name !== "email" && typeof pickedAddress === "number") setPickedAddress("new");
     },
   });
+  const fieldError = (name: string) =>
+    errors[name] ? (
+      <small className="field-error" id={`err-${name}`}>
+        {errors[name]}
+      </small>
+    ) : null;
 
   const methods = config?.commerce.shipping.methods ?? [{ key: "standard", label: "Standard delivery", detail: "3-5 business days", available: true }];
+  // With one way to deliver there is nothing to choose: the delivery step is skipped.
+  const skipDelivery = methods.filter((option) => option.available).length <= 1;
+
+  // A new step starts at its top, wherever the shopper had scrolled to.
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
 
   const validateInformation = (event?: FormEvent) => {
     event?.preventDefault();
-    const required: (keyof CheckoutForm)[] = ["email", "first_name", "last_name", "address", "city", "region", "postal_code", "country"];
-    const missing = required.filter((key) => !String(form[key] ?? "").trim());
-    if (missing.length) {
+    const found: Record<string, string> = {};
+    const phoneError = phoneProblem(phone, updatesOffered && whatsappUpdates, t, true);
+    if (phoneError) found.phone = phoneError;
+    for (const key of REQUIRED_FIELDS) if (!String(form[key] ?? "").trim()) found[key] = t("err_field_required");
+    if (form.email.trim() && !EMAIL_RE.test(form.email.trim())) found.email = t("err_email");
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
       setError(t("err_required"));
-      return;
-    }
-    if (!EMAIL_RE.test(form.email)) {
-      setError(t("err_email"));
-      return;
-    }
-    const phoneError = phoneProblem(phone, updatesOffered && whatsappUpdates, t);
-    if (phoneError) {
-      setError(phoneError);
+      const target = formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`);
+      target?.focus();
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
     setError(null);
-    setStep(2);
+    setStep(skipDelivery ? 3 : 2);
   };
 
   /** Creates the order once any card payment has succeeded (card form, or a wallet from Express Checkout). */
@@ -1039,10 +1105,11 @@ export function Checkout() {
     if (!cart) return;
     const { email, newsletter, ...address } = form;
     const contactPhone = phone.trim();
+    const contactEmail = email.trim();
     const marketing = pixelContext();
     const order = await api.checkout({
       cart_key: cart.key,
-      email,
+      ...(contactEmail ? { email: contactEmail } : {}),
       shipping_address: { ...address, apartment: address.apartment || null },
       // A bag fully covered by a gift card never touches Stripe.
       payment_method: coveredByGiftCard ? "gift_card" : method,
@@ -1056,9 +1123,11 @@ export function Checkout() {
       ...(marketing ? { marketing } : {}),
     });
     void pixelPurchase(order);
-    if (newsletter) api.newsletter(email).catch(() => undefined);
+    if (newsletter && contactEmail) api.newsletter(contactEmail).catch(() => undefined);
     try {
       window.sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order));
+      // Only the number and the contact, so a guest who reopens the confirmation in a new tab still sees it.
+      window.localStorage.setItem(LAST_CONTACT_KEY, JSON.stringify({ number: order.number, contact: contactEmail || contactPhone, at: Date.now() }));
     } catch {
       /* confirmation falls back to the API */
     }
@@ -1145,15 +1214,17 @@ export function Checkout() {
             <button className={step === 1 ? "active" : "done"} onClick={() => setStep(1)}>
               {t("step_information")}
             </button>
-            <button className={step === 2 ? "active" : step > 2 ? "done" : ""} onClick={() => step > 1 && setStep(2)} disabled={step < 2}>
-              {t("step_delivery")}
-            </button>
+            {!skipDelivery && (
+              <button className={step === 2 ? "active" : step > 2 ? "done" : ""} onClick={() => step > 1 && setStep(2)} disabled={step < 2}>
+                {t("step_delivery")}
+              </button>
+            )}
             <button className={step === 3 ? "active" : ""} disabled={step < 3}>
-              {t("step_payment")}
+              {skipDelivery ? t("step_payment_second") : t("step_payment")}
             </button>
           </div>
           {step === 1 && (
-            <form onSubmit={validateInformation} noValidate>
+            <form ref={formRef} onSubmit={validateInformation} noValidate>
               <h1>{t("checkout_where")}</h1>
               {!user && (
                 <p className="secure-note">
@@ -1175,37 +1246,49 @@ export function Checkout() {
                 </label>
               )}
               <div className="form-grid">
-                <label className="span-2">
-                  {t("field_email")}
-                  <input type="email" autoComplete="email" required placeholder="you@example.com" dir="ltr" {...field("email")} />
-                </label>
+                {/* The courier calls this number: it comes first and is the one contact detail that is required. */}
+                <CheckoutPhone
+                  phone={phone}
+                  onPhone={(value) => {
+                    setPhone(value);
+                    if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
+                  }}
+                  updates={whatsappUpdates}
+                  onUpdates={setWhatsappUpdates}
+                  required
+                  error={errors.phone}
+                />
                 <label>
                   {t("field_first_name")}
-                  <input autoComplete="given-name" required placeholder={t("ph_first_name")} {...field("first_name")} />
+                  <input autoComplete="given-name" enterKeyHint="next" required placeholder={t("ph_first_name")} {...field("first_name")} />
+                  {fieldError("first_name")}
                 </label>
                 <label>
                   {t("field_last_name")}
-                  <input autoComplete="family-name" required placeholder={t("ph_last_name")} {...field("last_name")} />
+                  <input autoComplete="family-name" enterKeyHint="next" required placeholder={t("ph_last_name")} {...field("last_name")} />
+                  {fieldError("last_name")}
                 </label>
                 <label className="span-2">
                   {t("field_address")}
-                  <input autoComplete="address-line1" required placeholder={t("ph_street")} {...field("address")} />
+                  <input autoComplete="address-line1" enterKeyHint="next" required placeholder={t("ph_street")} {...field("address")} />
+                  {fieldError("address")}
                 </label>
                 <label className="span-2">
                   {t("field_apartment")}
-                  <input autoComplete="address-line2" placeholder={t("ph_apartment")} {...field("apartment")} />
+                  <input autoComplete="address-line2" enterKeyHint="next" placeholder={t("ph_apartment")} {...field("apartment")} />
                 </label>
                 <label>
                   {t("field_city")}
-                  <input autoComplete="address-level2" required placeholder={t("ph_city")} {...field("city")} />
+                  <input autoComplete="address-level2" enterKeyHint="next" required placeholder={t("ph_city")} {...field("city")} />
+                  {fieldError("city")}
                 </label>
                 <label>
-                  {t("field_region")}
-                  <input autoComplete="address-level1" required placeholder={t("ph_region")} {...field("region")} />
+                  {t("field_region_optional")}
+                  <input autoComplete="address-level1" enterKeyHint="next" placeholder={t("ph_region")} {...field("region")} />
                 </label>
                 <label>
-                  {t("field_postal")}
-                  <input autoComplete="postal-code" required placeholder={t("ph_postal")} {...field("postal_code")} />
+                  {t("field_postal_optional")}
+                  <input autoComplete="postal-code" inputMode="numeric" enterKeyHint="next" placeholder={t("ph_postal")} {...field("postal_code")} />
                 </label>
                 <label>
                   {t("field_country")}
@@ -1216,9 +1299,15 @@ export function Checkout() {
                       </option>
                     ))}
                   </select>
+                  {fieldError("country")}
                 </label>
-                <CheckoutPhone phone={phone} onPhone={setPhone} updates={whatsappUpdates} onUpdates={setWhatsappUpdates} />
-                {config?.flags.newsletter_enabled !== false && (
+                <label className="span-2">
+                  {t("field_email_optional")}
+                  <input type="email" inputMode="email" autoComplete="email" enterKeyHint="done" placeholder="you@example.com" dir="ltr" {...field("email")} />
+                  <small className="field-hint">{t("email_optional_hint")}</small>
+                  {fieldError("email")}
+                </label>
+                {config?.flags.newsletter_enabled !== false && form.email.trim() !== "" && (
                   <label className="span-2 check">
                     <input type="checkbox" checked={form.newsletter} onChange={(e) => setForm((c) => ({ ...c, newsletter: e.target.checked }))} /> {t("newsletter_opt")}
                   </label>
@@ -1260,7 +1349,7 @@ export function Checkout() {
                 <p className="secure-note">{t("gift_card_covers", "Your gift card covers this order. Nothing more to pay.")}</p>
               ) : (
                 <>
-              <p className="secure-note">{t("payment_secure")}</p>
+              {cardAvailable && <p className="secure-note">{t("payment_secure")}</p>}
               {cardAvailable && (
                 <label className="delivery-option">
                   <input type="radio" name="payment" checked={method === "card"} onChange={() => setMethod("card")} />
@@ -1279,8 +1368,9 @@ export function Checkout() {
                   </span>
                 </label>
               )}
+              {!cardAvailable && codAvailable && <p className="secure-note">{t("cod_only_note")}</p>}
               {nothingShips && flags.cod_enabled !== false && <p className="secure-note">{t("cod_digital_note")}</p>}
-              {!cardAvailable && <p className="secure-note">{t("card_unavailable_backend", "Card payment is temporarily unavailable.")}</p>}
+              {!cardAvailable && !codAvailable && <p className="secure-note">{t("card_unavailable_backend", "Card payment is temporarily unavailable.")}</p>}
               {method === "card" && cardAvailable && config?.payments.stripe_publishable_key && (
                 <StripeCardForm publishableKey={config.payments.stripe_publishable_key} cart={cart} email={form.email} handleRef={stripeRef} onWalletPaid={walletPaid} />
               )}
@@ -1294,7 +1384,16 @@ export function Checkout() {
             </>
           )}
         </section>
-        <OrderSummary cart={cart} />
+        {/* Phones only (CSS): the summary folded into one line above the form. */}
+        <button type="button" className="checkout-summary-toggle" aria-expanded={summaryOpen} aria-controls="checkout-summary" onClick={() => setSummaryOpen((open) => !open)}>
+          <span>
+            {summaryOpen ? t("summary_hide") : t("summary_show")} <span aria-hidden="true">{summaryOpen ? "▴" : "▾"}</span>
+          </span>
+          <b>{money(amountDue)}</b>
+        </button>
+        <div id="checkout-summary" className={summaryOpen ? "checkout-summary checkout-summary--open" : "checkout-summary"}>
+          <OrderSummary cart={cart} />
+        </div>
       </div>
     </main>
   );
@@ -1408,11 +1507,29 @@ function readLastOrder(): string | null {
   }
 }
 
+/** The guest's last order number and contact, while it is less than 30 days old. */
+function readLastContact(): string | null {
+  try {
+    const value = window.localStorage.getItem(LAST_CONTACT_KEY);
+    const at = value ? Number((JSON.parse(value) as { at?: number }).at) : 0;
+    return value && Date.now() - at < 30 * 86400000 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The days a delivery takes, read from the shipping method's own text ("3-5 business days"); 3-5 otherwise. */
+function deliveryDays(detail: string | null | undefined): [number, number] {
+  const match = /(\d+)\s*[-–]\s*(\d+)/.exec(detail ?? "");
+  return match ? [Number(match[1]), Number(match[2])] : [3, 5];
+}
+
 export function Confirmation() {
   const params = useSearchParams();
   const number = params.get("number") ?? "";
-  const { user, ready, t, money, date } = useStore();
+  const { user, ready, t, money, date, config } = useStore();
   const raw = useSyncExternalStore(noopSubscribe, readLastOrder, () => null);
+  const rawContact = useSyncExternalStore(noopSubscribe, readLastContact, () => null);
   const stored = useMemo(() => {
     try {
       const parsed = raw ? (JSON.parse(raw) as Order) : null;
@@ -1421,8 +1538,18 @@ export function Confirmation() {
       return null;
     }
   }, [raw, number]);
+  // A guest who reopens the confirmation in a new tab: found again with the contact given at checkout.
+  const guestContact = useMemo(() => {
+    try {
+      const saved = rawContact ? (JSON.parse(rawContact) as { number: string; contact: string; at: number }) : null;
+      return saved && saved.number === number ? saved.contact : null;
+    } catch {
+      return null;
+    }
+  }, [rawContact, number]);
   const remote = useApi(ready && user && number && !stored ? `order:${number}` : null, () => api.order(number));
-  const order = stored ?? remote.data;
+  const guest = useApi(ready && !user && number && !stored && guestContact ? `order:${number}:${guestContact}` : null, () => api.lookupOrder(number, guestContact ?? ""));
+  const order = stored ?? remote.data ?? guest.data;
 
   if (!number)
     return (
@@ -1434,11 +1561,13 @@ export function Confirmation() {
   const address = order?.shipping_address;
   const created = order ? new Date(order.created_at) : new Date();
   const eta = (days: number) => date(new Date(created.getTime() + days * 86400000).toISOString(), { month: "long", day: "numeric" });
-  const trackHref = user ? `/account/orders/${number}` : order ? `/account/orders/${number}?email=${encodeURIComponent(order.email)}` : "/account/orders";
+  const orderContact = order ? order.email || order.phone || "" : "";
+  const trackHref = user ? `/account/orders/${number}` : orderContact ? `/account/orders/${number}?email=${encodeURIComponent(orderContact)}` : "/account/orders";
+  const [fromDays, toDays] = deliveryDays(config?.commerce.shipping.methods.find((option) => option.available)?.detail);
   const sentence = [
     address ? t("confirm_thanks_name", { name: address.first_name }) : t("confirm_thanks"),
     t("confirm_body"),
-    order ? t("confirm_sent", { email: order.email }) : "",
+    order?.email ? t("confirm_sent", { email: order.email }) : order?.phone ? t("confirm_phone", { phone: order.phone }) : "",
     order?.payment_method === "cod" ? t("confirm_cod") : order?.payment_method === "gift_card" ? t("confirm_gift") : "",
   ]
     .filter(Boolean)
@@ -1454,7 +1583,7 @@ export function Confirmation() {
           <div>
             <span>{t("eta_label")}</span>
             <b>
-              {eta(3)}–{eta(5)}
+              {eta(fromDays)}–{eta(toDays)}
             </b>
           </div>
           <div>
@@ -1465,7 +1594,7 @@ export function Confirmation() {
               {address.address}
               {address.apartment ? `, ${address.apartment}` : ""}
               <br />
-              {address.city}, {address.region} {address.postal_code}
+              {[address.city, [address.region, address.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
             </b>
           </div>
         </div>
@@ -1534,27 +1663,44 @@ export function Confirmation() {
 
 export function Wishlist() {
   const { user, ready, wishlistIds, t } = useStore();
-  const items = useApi(user ? `wishlist:${user.id}:${[...wishlistIds].sort().join(",")}` : null, () => api.wishlist());
-  const head = (count?: number) => (
+  const savedKey = [...wishlistIds].sort().join(",");
+  const items = useApi(user ? `wishlist:${user.id}:${savedKey}` : null, () => api.wishlist());
+  // Guests: the hearts kept on this device, each looked up by its page address.
+  const deviceItems = useApi(ready && !user ? `wishlist:device:${savedKey}` : null, async () => {
+    const found = await Promise.allSettled(readGuestWishlist().map((item) => api.product(item.slug)));
+    return found.flatMap((result): Product[] => (result.status === "fulfilled" ? [result.value] : []));
+  });
+  const head = (count?: number, intro: ReactNode = t("wishlist_intro")) => (
     <div className="catalog-head">
       <p className="eyebrow">{t("wishlist_eyebrow")}</p>
       <h1>
         {t("wishlist_title", "Your wishlist")} {count !== undefined && <sup>{pad(count)}</sup>}
       </h1>
-      <p>{t("wishlist_intro")}</p>
+      <p>{intro}</p>
     </div>
   );
   if (!ready) return <main className="catalog-page">{head()}<Loading /></main>;
   if (!user)
     return (
       <main className="catalog-page">
-        {head()}
-        <EmptyState
-          title={t("wishlist_guest_title", "Sign in to keep your edit")}
-          body={t("wishlist_guest_body", "Members keep their wishlist synced across devices.")}
-          cta={t("sign_in", "Sign in")}
-          href="/account/login?next=/wishlist"
-        />
+        {head(
+          deviceItems.data?.length,
+          <>
+            {t("wishlist_device_note")}{" "}
+            <Link className="text-link" href="/account/login?next=/wishlist">
+              {t("sign_in", "Sign in")}
+            </Link>
+          </>,
+        )}
+        <Async resource={deviceItems}>
+          {(products: Product[]) =>
+            products.length ? (
+              <ProductGrid products={products} className="product-grid product-grid--catalog" />
+            ) : (
+              <EmptyState title={t("wishlist_empty_title", "Nothing saved yet")} body={t("wishlist_empty_body", "Tap the heart on anything you want to come back to.")} cta={t("shop_all")} href="/shop" />
+            )
+          }
+        </Async>
       </main>
     );
   return (

@@ -112,8 +112,8 @@ export function GuestReturns() {
           <input placeholder="KALI-12345" value={order} onChange={(e) => setOrder(e.target.value)} required minLength={4} />
         </label>
         <label>
-          {t("field_checkout_email")}
-          <input type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {t("field_checkout_contact")}
+          <input placeholder={t("ph_contact")} dir="ltr" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} required minLength={3} />
         </label>
         <button className="button button--dark">
           {t("ret_continue")} <span>↗</span>

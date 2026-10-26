@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 HEX = r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
 ROUTE = r"^(?:/[\w\-/?=&.%#]*|https://[^\s]+)$"
@@ -218,7 +218,8 @@ class MarketingIn(BaseModel):
 
 class CheckoutIn(BaseModel):
     cart_key: str
-    email: EmailStr
+    # Optional: a cash-on-delivery order needs a phone number for the courier, not an email (see the check below).
+    email: EmailStr | None = None
     shipping_address: Address
     payment_method: Literal["card", "paypal", "cod", "gift_card"] = "card"
     payment_intent_id: str | None = None
@@ -227,6 +228,14 @@ class CheckoutIn(BaseModel):
     # Sent only when the ad pixels were running in this shopper's browser (not blocked by Do Not Track, and
     # agreed to where the store asks). Only then is the purchase also reported from the server (marketing.py).
     marketing: MarketingIn | None = None
+
+    @model_validator(mode="after")
+    def reachable(self):
+        """Someone has to be able to reach the customer about the order: a phone number or an email."""
+        from .contact import MIN_DIGITS, phone_digits
+        if not self.email and len(phone_digits(self.phone)) < MIN_DIGITS:
+            raise ValueError("Add a phone number so the courier can reach you (or an email).")
+        return self
     # For the courier, and for order updates on WhatsApp when the shopper asks for them.
     phone: str | None = Field(default=None, max_length=40)
     whatsapp_updates: bool = False
@@ -249,7 +258,8 @@ class OrderItemOut(ORMModel):
 
 class OrderOut(ORMModel):
     number: str
-    email: EmailStr
+    # Empty for an order placed with a phone number only (cash on delivery needs no email).
+    email: str
     phone: str | None = None
     whatsapp_opt_in: bool = False
     status: str
@@ -307,7 +317,7 @@ class ResetPasswordIn(BaseModel):
 
 class PaymentIntentIn(BaseModel):
     cart_key: str
-    email: EmailStr
+    email: EmailStr | None = None
 
 
 class AdminVariantIn(BaseModel):
@@ -472,6 +482,9 @@ class BannerIn(PaletteIn, ArtIn, PublishableIn):
     eyebrow: str | None = Field(default=None, max_length=120)
     headline: str = Field(min_length=1, max_length=200)
     subhead: str | None = Field(default=None, max_length=400)
+    campaign_label: str | None = Field(default=None, max_length=80)
+    campaign_title: str | None = Field(default=None, max_length=120)
+    campaign_note: str | None = Field(default=None, max_length=160)
     cta_label: str | None = Field(default=None, max_length=60)
     cta_route: str | None = Field(default=None, pattern=ROUTE, max_length=300)
     cta_label_2: str | None = Field(default=None, max_length=60)
@@ -484,6 +497,9 @@ class BannerOut(ArtOut):
     eyebrow: str | None
     headline: str
     subhead: str | None
+    campaign_label: str | None
+    campaign_title: str | None
+    campaign_note: str | None
     cta_label: str | None
     cta_route: str | None
     cta_label_2: str | None
@@ -810,7 +826,7 @@ class DiscountOut(BaseModel):
 
 
 class AdminGiftCardIn(BaseModel):
-    amount: float = Field(gt=0, le=5000)
+    amount: float = Field(gt=0, le=10_000_000)
     recipient_email: EmailStr | None = None
     note: str | None = Field(default=None, max_length=300)
     expires_at: datetime | None = None
@@ -943,8 +959,8 @@ class ReturnItemIn(BaseModel):
 
 class ReturnIn(BaseModel):
     order_number: str = Field(min_length=4, max_length=40)
-    # Guests prove ownership with the order email; signed-in owners may omit it.
-    email: EmailStr | None = None
+    # Guests prove ownership with the email or the phone number the order was placed with; signed-in owners may omit it.
+    email: str | None = Field(default=None, max_length=255)
     items: list[ReturnItemIn] = Field(min_length=1, max_length=30)
     notes: str | None = Field(default=None, max_length=2000)
 

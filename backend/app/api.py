@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from . import defaults, emails, loyalty, marketing, minis, promotions, purchases, retention, whatsapp
+from .contact import customer_key, matches as matches_contact
 from .account import notify_restock, save_checkout_address
 from .content import live, setting
 from .database import get_db
@@ -424,7 +425,9 @@ def remove_wishlist(product_id: int, db: Db, user: User = Depends(current_user))
 @router.post("/checkout", response_model=OrderOut, status_code=201)
 def checkout(data: CheckoutIn, request: Request, background: BackgroundTasks, db: Db, user: User | None = Depends(optional_user)):
     key = cart_key_for(data.cart_key, user)
-    cart = cart_state(db, key, data.email)
+    # Who is buying, for "once per customer" codes and credit that belongs to someone: the email, else the phone.
+    customer = customer_key(data.email, data.phone)
+    cart = cart_state(db, key, customer)
     if not cart.rows: raise HTTPException(422, "Cart is empty")
     # A code that stopped applying (expired, limit reached, already used by this email) must not
     # silently change the price the shopper agreed to: stop and let them review.
@@ -441,7 +444,7 @@ def checkout(data: CheckoutIn, request: Request, background: BackgroundTasks, db
     if method in ("card", "paypal"):
         if not data.payment_intent_id: raise HTTPException(422, "payment_intent_id is required")
         verify_payment(data.payment_intent_id, due)
-    order = Order(number=new_order_number(db), user_id=user.id if user else None, email=data.email.lower(), status="confirmed",
+    order = Order(number=new_order_number(db), user_id=user.id if user else None, email=(data.email or "").lower(), status="confirmed",
                   shipping_address=data.shipping_address.model_dump(), payment_method=method,
                   payment_status="pending" if method == "cod" else "paid", payment_intent_id=data.payment_intent_id if method != "gift_card" else None,
                   subtotal_cents=cart.subtotal_cents, shipping_cents=cart.shipping_cents, tax_cents=cart.tax_cents, total_cents=cart.total_cents,
@@ -463,7 +466,7 @@ def checkout(data: CheckoutIn, request: Request, background: BackgroundTasks, db
                                      **purchases.order_item_fields(db, row, variant)))
     db.add(order); db.flush()
     try:
-        promotions.redeem(db, cart.pricing, order.id, data.email)
+        promotions.redeem(db, cart.pricing, order.id, customer or "")
         loyalty.record_checkout(db, order, cart.pricing.points_redeemed)
         purchases.on_checkout(db, order)
         outbox = purchases.fulfil(db, order)
@@ -521,11 +524,13 @@ def orders(db: Db, user: User = Depends(current_user)):
 
 
 @router.get("/orders/lookup", response_model=OrderOut)
-def order_lookup(db: Db, number: str = Query(min_length=4, max_length=40), email: str = Query(min_length=3, max_length=255)):
+def order_lookup(db: Db, number: str = Query(min_length=4, max_length=40), email: str | None = Query(default=None, max_length=255),
+                 phone: str | None = Query(default=None, max_length=40)):
     """Guests can check out but cannot authenticate, so without this their own order is unreachable.
-    Requires the order number and the email it was placed with, which are not enumerable together."""
-    order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.number == number.upper(), Order.email == email.lower()))
-    if not order: raise HTTPException(404, "Order not found")
+    Requires the order number and the email or phone number it was placed with, which are not enumerable together.
+    `email` also accepts a phone number, for clients with a single "email or phone" field."""
+    order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.number == number.upper()))
+    if not order or not (matches_contact(order, email) or matches_contact(order, phone)): raise HTTPException(404, "Order not found")
     return order
 
 
