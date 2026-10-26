@@ -1832,11 +1832,14 @@ a.facet__hint { width: fit-content; font-size: 9px; font-weight: 700; letter-spa
 .brandpage-hero__story { max-width: 620px; font-size: 15px; line-height: 1.7; opacity: .92; }
 .brandpage-hero__story p { margin: 0 0 12px; }
 .brandpage-hero__site { align-self: flex-start; margin-top: 18px; color: inherit; }
-.brandpage-hero__image { width: 100%; height: 100%; min-height: 520px; object-fit: cover; }
+/* The photo fills its grid cell absolutely, so the copy alone sets the hero's height. As an in-flow img its
+   natural height (a portrait upload is ~1300px) made the hero that tall, leaving a gap above the copy. */
+.brandpage-hero--image { position: relative; }
+.brandpage-hero__image { position: absolute; inset: 0; grid-column: 2; grid-row: 1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
 .brand-page__catalog .catalog-head h2 { grid-column: 1 / 3; margin: 0; font-family: var(--serif); font-size: clamp(48px, 6vw, 90px); font-weight: 400; line-height: .88; letter-spacing: -.05em; }
 @media (max-width: 900px) {
   .brandpage-hero--image { grid-template-columns: 1fr; }
-  .brandpage-hero__image { min-height: 280px; max-height: 360px; order: -1; }
+  .brandpage-hero__image { position: static; grid-column: auto; grid-row: auto; height: 320px; object-position: 50% 22%; order: -1; }
   .brandpage-hero__copy { padding: 36px 20px 48px; }
   .brandpage-hero__crumbs { padding-bottom: 28px; }
 }
@@ -2323,4 +2326,217 @@ a.advisor-card__add { display: inline-flex; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .size-option, .pdp-thumb img, .category-art { transition: none; }
+}
+
+/* ------------------------------------------------------------------------------------------
+   A header that stays with you, a phone menu that slides in, and a calmer type scale
+   (October 2026). Kept together at the end so it reads as one change and wins over the
+   older rules above it.
+   ------------------------------------------------------------------------------------------ */
+:root { --sticky-offset: 72px; }
+html { scroll-padding-top: calc(var(--sticky-offset) + 12px); }
+
+/* The header stays at the top of the screen. Once the page moves it slims down and lifts off the page. */
+.site-header { position: sticky; top: 0; transition: height .3s cubic-bezier(.22, .8, .24, 1), box-shadow .3s ease; }
+.site-header--scrolled { height: 72px; background: var(--paper); box-shadow: 0 12px 30px -20px rgba(23, 18, 20, .38); }
+.site-header .wordmark .brand-mark { transition: height .3s cubic-bezier(.22, .8, .24, 1); }
+.site-header--scrolled .wordmark .brand-mark { height: 42px; }
+/* Over the floating chat button and the cookie question while the phone menu is open; under the bag and toasts. */
+.site-header--menu-open { z-index: 66; }
+
+/* Sidebars that stick while you scroll now stop under the header instead of sliding behind it. */
+@media (min-width: 901px) {
+  .filter-panel { top: var(--sticky-offset); max-height: calc(100vh - var(--sticky-offset)); }
+}
+.reviews-summary { top: calc(var(--sticky-offset) + 24px); }
+.policy-layout aside { top: calc(var(--sticky-offset) + 30px); }
+
+/* The menu button: three lines that turn into a cross. */
+.burger { position: relative; display: block; width: 20px; height: 14px; }
+.burger > span { position: absolute; left: 0; width: 100%; height: 1.6px; border-radius: 2px; background: currentColor; transition: top .35s cubic-bezier(.22, .8, .24, 1), transform .35s cubic-bezier(.22, .8, .24, 1), opacity .2s ease; }
+.burger > span:nth-child(1) { top: 0; }
+.burger > span:nth-child(2) { top: 6.2px; }
+.burger > span:nth-child(3) { top: 12.4px; }
+.burger--open > span:nth-child(1) { top: 6.2px; transform: rotate(45deg); }
+.burger--open > span:nth-child(2) { opacity: 0; transform: scaleX(.3); }
+.burger--open > span:nth-child(3) { top: 6.2px; transform: rotate(-45deg); }
+
+.menu-backdrop { display: none; }
+
+@media (max-width: 760px) {
+  :root { --sticky-offset: 64px; }
+  /* Logo on the left; search, bag and the menu button on the right. */
+  .site-header, .site-header--scrolled { height: 64px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 2px; }
+  .site-header .wordmark { order: 1; margin-inline-end: auto; justify-self: auto; font-size: 25px; }
+  .site-header .wordmark .brand-mark, .site-header--scrolled .wordmark .brand-mark { height: 38px; }
+  .site-header .header-actions { order: 2; }
+  .site-header .menu-toggle.icon-btn { order: 3; margin: 0; justify-self: auto; }
+
+  /* The menu: a panel that slides in from the menu button's side, under the header, over a dimmed page. */
+  .main-nav, .main-nav--open {
+    position: fixed; top: var(--menu-top, 64px); bottom: 0; left: auto; right: 0; z-index: 2;
+    width: min(86vw, 380px); height: auto; max-height: none;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 0;
+    padding: 6px 22px calc(28px + env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    border: 0; border-inline-start: 1px solid var(--line); background: var(--paper);
+    box-shadow: -28px 0 50px -30px rgba(23, 18, 20, .5);
+    transform: translateX(100%); visibility: hidden;
+    transition: transform .42s cubic-bezier(.22, .8, .24, 1), visibility 0s linear .42s;
+  }
+  .main-nav--open { transform: none; visibility: visible; transition: transform .42s cubic-bezier(.22, .8, .24, 1), visibility 0s; }
+  [dir="rtl"] .main-nav { right: auto; left: 0; transform: translateX(-100%); box-shadow: 28px 0 50px -30px rgba(23, 18, 20, .5); }
+  [dir="rtl"] .main-nav--open { transform: none; }
+
+  .main-nav > a.main-nav__link, .main-nav > .mega-item { border-bottom: 1px solid var(--line); }
+  .main-nav a.main-nav__link, .main-nav a.main-nav__link:nth-last-child(-n+3) { display: block; padding: 15px 0; font-family: var(--serif); font-size: 21px; font-weight: 400; letter-spacing: -.01em; text-transform: none; }
+  .main-nav a.main-nav__link:after { display: none; }
+  .main-nav .prefs-panel--menu { display: flex; margin-top: 4px; padding-top: 22px; border-top: 0; }
+
+  /* Each line arrives a beat after the one above it. */
+  .main-nav--open > * { animation: menu-item-in .5s cubic-bezier(.22, .8, .24, 1) both; }
+  .main-nav--open > :nth-child(1) { animation-delay: .06s; }
+  .main-nav--open > :nth-child(2) { animation-delay: .1s; }
+  .main-nav--open > :nth-child(3) { animation-delay: .14s; }
+  .main-nav--open > :nth-child(4) { animation-delay: .18s; }
+  .main-nav--open > :nth-child(5) { animation-delay: .22s; }
+  .main-nav--open > :nth-child(6) { animation-delay: .26s; }
+  .main-nav--open > :nth-child(7) { animation-delay: .3s; }
+  .main-nav--open > :nth-child(n+8) { animation-delay: .34s; }
+  [dir="rtl"] .main-nav--open > * { animation-name: menu-item-in-rtl; }
+  .main-nav .mega-list:not([hidden]) { animation: menu-list-in .3s ease both; }
+
+  .menu-backdrop { display: block; position: fixed; top: var(--menu-top, 64px); left: 0; right: 0; bottom: 0; z-index: 1; background: rgba(23, 18, 20, .38); opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
+  .menu-backdrop--open { opacity: 1; visibility: visible; transition: opacity .35s ease, visibility 0s; }
+
+  /* A shorter hero now that the headline is calmer. */
+  .hero__copy { min-height: 0; padding: 54px 6vw 46px; }
+}
+@keyframes menu-item-in { from { opacity: 0; transform: translateX(18px); } }
+@keyframes menu-item-in-rtl { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes menu-list-in { from { opacity: 0; transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header, .site-header .wordmark .brand-mark, .burger > span, .main-nav, .main-nav--open, .menu-backdrop, .menu-backdrop--open { transition: none; }
+  .main-nav--open > *, .main-nav .mega-list:not([hidden]) { animation: none; }
+}
+
+/* Calmer display type: big enough to lead a page, small enough to read on a phone. Each size moves smoothly
+   between the phone (first value) and a wide desktop (last value). */
+.hero__copy h1 { font-size: clamp(42px, 5.4vw, 84px); line-height: .92; letter-spacing: -.05em; }
+.catalog-head h1 { font-size: clamp(38px, 4.8vw, 72px); line-height: .95; letter-spacing: -.045em; }
+.brand-page__catalog .catalog-head h2 { font-size: clamp(34px, 4vw, 60px); line-height: .95; }
+.section-head h2 { font-size: clamp(30px, 3.4vw, 52px); line-height: 1; letter-spacing: -.03em; }
+.pdp-info h1 { font-size: clamp(32px, 3.4vw, 54px); line-height: 1; letter-spacing: -.035em; }
+.page-hero h1 { font-size: clamp(40px, 5.6vw, 88px); line-height: .92; }
+.page-hero--compact h1 { font-size: clamp(36px, 4.6vw, 68px); }
+.catalog-banner h2 { font-size: clamp(34px, 4.4vw, 64px); }
+.category-tile h2, .category-editorial--4 .category-tile h2, .category-editorial--5 .category-tile h2, .category-editorial--6 .category-tile h2 { font-size: clamp(36px, 3.8vw, 58px); line-height: .9; }
+.manifesto blockquote { font-size: clamp(32px, 4.4vw, 66px); line-height: 1.02; }
+.brand-hero h1, .ingredient-hero h1, .contact-page h1, .brandpage-hero h1 { font-size: clamp(40px, 5.6vw, 88px); line-height: .92; }
+.impact-hero h1 { font-size: clamp(42px, 6.2vw, 96px); line-height: .9; }
+.gift-hero h1, .vip-hero h1 { font-size: clamp(38px, 5vw, 80px); line-height: .95; }
+.article-page > header h1 { font-size: clamp(36px, 5vw, 72px); line-height: 1; }
+.journal-feature h2 { font-size: clamp(32px, 4vw, 58px); line-height: 1; }
+.account-title h2 { font-size: clamp(32px, 3.8vw, 54px); }
+.auth-art blockquote { font-size: clamp(38px, 4.2vw, 64px); line-height: .98; }
+.quiz-shell h1, .quiz-result h1 { font-size: clamp(38px, 4.8vw, 72px); line-height: .98; }
+.confirmation h1 { font-size: clamp(46px, 6.4vw, 96px); }
+.passport-card__copy h2 { font-size: clamp(32px, 3.8vw, 58px); line-height: .95; }
+.never-list h2 { font-size: clamp(34px, 4.6vw, 64px); }
+.brand-intro h2 { font-size: clamp(30px, 3.6vw, 52px); }
+.founder-note blockquote { font-size: clamp(32px, 4.4vw, 62px); }
+.search-overlay__form label { font-size: clamp(34px, 4.6vw, 64px); }
+.not-found h1 { font-size: clamp(44px, 6vw, 72px); }
+
+/* ------------------------------------------------------------------------------------------
+   Phones, part 1 (October 2026): nothing jumps while a page loads, nothing zooms when a field is
+   tapped, text people must read is readable, and every control is easy to hit with a thumb.
+   ------------------------------------------------------------------------------------------ */
+/* The page area is at least a screen tall, so the footer waits below the fold while content loads. */
+.site-page:not(.site-page--bare) { min-height: calc(100vh - 116px); min-height: calc(100svh - 116px); }
+/* Holds the announcement bar's place until its text arrives (same height as the real bar). */
+.announcement--pending { min-height: 30px; }
+
+/* Full-screen panels measured against the visible screen, not behind the phone browser's bars. */
+.search-panel { max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); }
+
+@media (max-width: 760px) {
+  .site-page:not(.site-page--bare) { min-height: calc(100vh - 94px); min-height: calc(100svh - 94px); }
+  .search-panel { max-height: calc(100vh - 104px); max-height: calc(100dvh - 104px); }
+  .tryon__panel:not(.tryon__panel--page) { max-height: 100vh; max-height: 100dvh; }
+
+  /* iPhones zoom the whole page into any field whose text is under 16px. */
+  .form-grid input, .form-grid select, .contact-form input, .contact-form select, .contact-form textarea, .auth-form input,
+  .demo-field input, .order-summary input, .stock-alert input, .catalog-toolbar select, .facet--price input, .code-box input,
+  .address-picker select, .footer-callout input, .pref-field select { font-size: 16px; }
+  .pref-field select { min-height: 44px; }
+
+  /* Filters and Sort on the catalog: full-size controls. */
+  .catalog-toolbar__filters { min-height: 44px; padding: 0 16px; font-size: 12px; }
+  .catalog-toolbar select { min-height: 44px; }
+  /* Text links keep their look; an invisible margin around them makes them easy to hit. */
+  .text-link, .shade-select > a { position: relative; }
+  .text-link::after, .shade-select > a::after { content: ""; position: absolute; inset: -12px -6px; }
+
+  /* Text people must read: never under 11-12px on a phone. */
+  .announcement { font-size: 10px; }
+  .breadcrumbs { font-size: 11px; }
+  .form-grid label, .contact-form label, .auth-form label, .demo-field { font-size: 11px; }
+  .checkout-steps button { font-size: 11px; }
+  .order-summary > div { font-size: 13px; }
+  .order-summary form label, .order-summary form button { font-size: 11px; }
+  .order-summary > p { font-size: 11px; letter-spacing: .02em; }
+  .pdp-perks { font-size: 10px; }
+  .pdp-gallery__detail p { font-size: 10px; }
+  .shade-select > a { font-size: 11px; }
+  .pdp-specs dt { font-size: 11px; }
+  .quantity span { font-size: 14px; }
+  .remove { font-size: 11px; }
+  .drawer-head button { font-size: 11px; }
+  .footer-grid h3 { font-size: 11px; }
+  .footer-grid a:not(.footer-mark) { display: inline-block; padding: 6px 0; font-size: 14px; }
+  .footer-base { font-size: 10px; }
+  .tracking > div:last-child > span { font-size: 10px; }
+  .hero__campaign-card span, .hero__campaign-card small { font-size: 10px; }
+  .filter-bar button { font-size: 12px; }
+  .pager { font-size: 12px; }
+  .facet label { font-size: 14px; }
+  .advisor__head-actions .text-link, .filter-panel__close { font-size: 12px; }
+  .category-editorial--5 .category-tile p, .category-editorial--6 .category-tile p { font-size: 10px; }
+
+  /* Controls a thumb can hit: 44px where it matters (40px for icon buttons in rows). */
+  .swatches button { width: 40px; height: 40px; }
+  .quantity button { width: 44px; height: 44px; }
+  .remove { min-height: 44px; padding: 0 2px; display: inline-flex; align-items: center; margin-top: 6px; border-bottom: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .drawer-head button, .filter-panel__close { min-height: 44px; padding: 0 6px; border-bottom: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .toast button { min-width: 44px; min-height: 44px; }
+  .order-summary form button { min-height: 44px; }
+  .filter-bar button { min-height: 40px; }
+  .pager a, .pager button { min-height: 44px; display: inline-flex; align-items: center; }
+  .facet label { min-height: 44px; }
+  .chip { min-height: 40px; }
+  .carousel-nav button { width: 40px; height: 40px; }
+  .product-card .wish-toggle { width: 40px; height: 40px; }
+
+  /* The bag drawer on a narrow phone: more room for the name and the quantity. */
+  .cart-drawer { padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .drawer-item { grid-template-columns: 84px 1fr auto; gap: 12px; }
+  .drawer-item .product-art { width: 84px; height: 100px; }
+
+  /* Floating buttons: "Ask Kali" becomes a round icon; the footer leaves room so its last links are not hidden. */
+  .advisor-launcher { width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; font-size: 0; letter-spacing: 0; border-radius: 50%; }
+  .advisor-launcher__dot { display: none; }
+  .advisor-launcher::before { content: "\2726"; font-size: 18px; line-height: 1; }
+  .advisor-launcher, body .wac-float { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  body .wac-float--stacked { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .site-footer { padding-bottom: 84px; }
+
+  /* The cookie/ads question: a slim bar along the bottom instead of a box over the page. */
+  body .cns { inset-inline: 0; bottom: 0; width: auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-width: 1px 0 0; box-shadow: 0 -10px 30px -18px rgba(23, 18, 20, .35); }
+  body .cns__text { margin-bottom: 10px; font-size: 13px; }
+  body .cns__actions { justify-content: stretch; }
+  body .cns__button { flex: 1; min-height: 44px; }
+  body:has(.cns) .advisor-launcher, body:has(.cns) .wac-float { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  body:has(.cns) .wac-float--stacked { bottom: calc(208px + env(safe-area-inset-bottom)); }
 }

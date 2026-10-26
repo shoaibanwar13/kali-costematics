@@ -86,6 +86,8 @@ type StoreValue = {
   configFailed: boolean;
   retryConfig: () => void;
   announcements: Announcement[];
+  /** False until the bar's announcements have been asked for, so the header can hold their place meanwhile. */
+  announcementsLoaded: boolean;
   user: User | null;
   cart: Cart | null;
   cartCount: number;
@@ -171,6 +173,7 @@ export function KaliProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [configFailed, setConfigFailed] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [announcementsLoaded, setAnnouncementsLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartBusy, setCartBusy] = useState(false);
@@ -395,7 +398,12 @@ export function KaliProvider({ children }: { children: ReactNode }) {
       if (!cancelled) setReady(true);
     })();
     fetchConfig();
-    if (!embedded) api.announcements("bar").then(setAnnouncements).catch(() => setAnnouncements([]));
+    if (!embedded)
+      api
+        .announcements("bar")
+        .then(setAnnouncements)
+        .catch(() => setAnnouncements([]))
+        .finally(() => setAnnouncementsLoaded(true));
     return () => {
       cancelled = true;
     };
@@ -730,12 +738,10 @@ export function KaliProvider({ children }: { children: ReactNode }) {
   // Base-currency amounts (what orders and payments use), formatted the way the store always has.
   const baseFormatter = useMemo(() => {
     const commerce = config?.commerce;
-    return new Intl.NumberFormat(commerce?.locale ?? "en-US", {
-      style: "currency",
-      currency: commerce?.currency ?? "USD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    const options = { style: "currency" as const, currency: commerce?.currency ?? "USD" };
+    const whole = new Intl.NumberFormat(commerce?.locale ?? "en-US", { ...options, minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const exact = new Intl.NumberFormat(commerce?.locale ?? "en-US", { ...options, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return { format: (value: number) => (Math.round(value * 100) % 100 === 0 ? whole : exact).format(value) };
   }, [config]);
   // Display amounts: converted at the admin-maintained rate and formatted for that currency.
   const displayFormatter = useMemo(() => {
@@ -806,6 +812,7 @@ export function KaliProvider({ children }: { children: ReactNode }) {
     configFailed,
     retryConfig,
     announcements,
+    announcementsLoaded,
     user,
     cart,
     cartCount,

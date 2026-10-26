@@ -15,7 +15,7 @@ import { useAuthenticityEnabled, VERIFY_ROUTE } from "./authenticity";
 import { BrandsIndex, BrandStore } from "./brands";
 import { GiftCardsPage, LineArt, lineDetail, lineHref, VipPage } from "./gifting";
 import { RewardsPage } from "./rewards";
-import { AccountIcon, BagIcon, MenuIcon, SearchIcon } from "./icons";
+import { AccountIcon, BagIcon, SearchIcon } from "./icons";
 import { InboxBell } from "./inbox";
 import { Advisor } from "./advisor";
 import { CartPage, Checkout, Confirmation, ProductPage, SearchPage, Shop, Wishlist } from "./commerce";
@@ -113,11 +113,39 @@ function withVerifyFooter(groups: { title: string; links: NavLink[] }[], show: b
 }
 
 const SEARCH_PANEL_ID = "site-search";
+/** Where the header turns into the phone layout (as in globals.css and ui/mega-menu). */
+const PHONE = "(max-width: 760px)";
 
 function Header() {
-  const { cartCount, setDrawerOpen, config, announcements, user, t } = useStore();
+  const { cartCount, setDrawerOpen, config, announcements, announcementsLoaded, user, t } = useStore();
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  // The header stays at the top; once the page has moved it slims down and casts a shadow.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  // The phone menu opens under the header, wherever the header is at that moment; the page underneath stays
+  // still while it is open, and Escape closes it.
+  useEffect(() => {
+    if (!menu || !window.matchMedia(PHONE).matches) return;
+    const node = header.current;
+    node?.style.setProperty("--menu-top", `${Math.max(0, Math.round(node.getBoundingClientRect().bottom))}px`);
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = before;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
   // The search panel belongs to the page it was opened on, so navigating anywhere closes it.
   const [searchAt, setSearchAt] = useState<string | null>(null);
   const search = searchAt === pathname;
@@ -139,13 +167,15 @@ function Header() {
   };
   return (
     <>
+      {/* The bar's place is held while its text is on the way, so the page does not jump down when it arrives. */}
+      {!announcementsLoaded && <div className="announcement announcement--pending" aria-hidden="true" />}
       {primary && (
         <div className="announcement" style={{ background: primary.bg_hex, color: primary.text_hex }}>
           {primary.route ? <Link href={primary.route}>{primary.text}</Link> : <span>{primary.text}</span>}
           {secondary && <span className="announcement__alt">{secondary.route ? <Link href={secondary.route}>{secondary.text}</Link> : secondary.text}</span>}
         </div>
       )}
-      <header className="site-header">
+      <header ref={header} className={["site-header", scrolled && "site-header--scrolled", menu && "site-header--menu-open"].filter(Boolean).join(" ")}>
         <button
           className="menu-toggle icon-btn"
           onClick={() => {
@@ -155,7 +185,11 @@ function Header() {
           aria-label={menu ? t("nav_close") : t("nav_toggle_label")}
           aria-expanded={menu}
         >
-          <MenuIcon open={menu} />
+          <span className={menu ? "burger burger--open" : "burger"} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
         </button>
         <Link href="/" className="wordmark with-mark" aria-label={t("home_label")}>
           <BrandMark />
@@ -167,6 +201,8 @@ function Header() {
         <MegaMenu links={nav} open={menu} suspended={search} showBrands={brandsLink} onNavigate={() => setMenu(false)}>
           <PrefsPanel className="prefs-panel--menu" />
         </MegaMenu>
+        {/* Phones only (CSS): dims the page under the open menu; a tap on it closes the menu. */}
+        <div className={menu ? "menu-backdrop menu-backdrop--open" : "menu-backdrop"} aria-hidden="true" onClick={() => setMenu(false)} />
         <div className="header-actions">
           <span className="header-prefs">
             <CurrencySelect compact />
@@ -321,7 +357,8 @@ function CartDrawer() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [drawerOpen, setDrawerOpen]);
-  const threshold = config?.commerce.free_shipping_threshold ?? 60;
+  // No made-up threshold while the store's settings load (it would be in the wrong currency).
+  const threshold = config?.commerce.free_shipping_threshold ?? 0;
   const subtotal = cart?.subtotal ?? 0;
   const progress = Math.min(100, threshold > 0 ? (subtotal / threshold) * 100 : 100);
   const remaining = cart?.free_shipping_remaining ?? threshold;
@@ -344,14 +381,16 @@ function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="drawer-progress">
-              <span style={{ width: `${progress}%` }} />
-              <p>
-                {remaining <= 0
-                  ? t("cart_free_shipping_unlocked", "You unlocked complimentary shipping.")
-                  : t("cart_free_shipping_remaining", "{amount} away from complimentary shipping.", { amount: money(remaining) })}
-              </p>
-            </div>
+            {threshold > 0 && (
+              <div className="drawer-progress">
+                <span style={{ width: `${progress}%` }} />
+                <p>
+                  {remaining <= 0
+                    ? t("cart_free_shipping_unlocked", "You unlocked complimentary shipping.")
+                    : t("cart_free_shipping_remaining", "{amount} away from complimentary shipping.", { amount: money(remaining) })}
+                </p>
+              </div>
+            )}
             <div className="drawer-items" aria-busy={cartBusy}>
               {cart.items.map((line) => (
                 <div className="drawer-item" key={line.id}>
@@ -533,9 +572,12 @@ export default function KaliSite({ route, embed: embedParam = false }: { route: 
     <div className={embed ? "site-shell site-shell--embed" : "site-shell"}>
       <DocumentPrefs />
       {!standalone && <Header />}
-      <Suspense fallback={<Loading />}>
-        <Page route={normalizedRoute} embed={embed} />
-      </Suspense>
+      {/* At least a screen tall, so while a page loads the footer waits below the fold instead of jumping away. */}
+      <div className={standalone ? "site-page site-page--bare" : "site-page"}>
+        <Suspense fallback={<Loading />}>
+          <Page route={normalizedRoute} embed={embed} />
+        </Suspense>
+      </div>
       {!standalone && <Footer />}
       {!standalone && <Advisor route={normalizedRoute} />}
       {!embed && <CartDrawer />}
