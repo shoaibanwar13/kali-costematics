@@ -42,20 +42,29 @@ const RESIZE_WIDTHS = [320, 480, 640, 828, 1080, 1280, 1600, 1920];
  * no page downloads a camera-sized original: a 3.4 MB hero PNG becomes about 200 KB. `null` keeps the original.
  */
 export function mediaUrl(value: string | null | undefined, width: number | null = 1600): string {
+  // A relative "/media/..." path (product images arrive like this) becomes a relative resized path: the browser
+  // resolves it against the page's own origin, and the server renders exactly the same string.
+  if (width && value?.startsWith("/media/")) return resizedPath(value, width) ?? resolveMedia(value);
   const url = resolveMedia(value);
   return width ? resizedMedia(url, width) : url;
 }
 
+/** "/api/v1/img/{size}/{path}" for a raster picture under /media without a query string, else null. */
+function resizedPath(pathname: string, width: number, search = ""): string | null {
+  if (search || !pathname.startsWith("/media/") || !/\.(png|jpe?g|webp)$/i.test(pathname)) return null;
+  // The API base is relative in the browser ("/api/v1") and internal on the server ("http://backend:8000/api/v1"),
+  // so only its path is used: the result must be identical in both, or hydration keeps the server's src.
+  const apiPath = new URL(API_BASE, "http://placeholder").pathname.replace(/\/$/, "");
+  const size = RESIZE_WIDTHS.find((option) => option >= width) ?? RESIZE_WIDTHS[RESIZE_WIDTHS.length - 1];
+  return `${apiPath}/img/${size}/${pathname.slice("/media/".length)}`;
+}
+
 function resizedMedia(url: string, width: number): string {
   try {
+    // The host that serves /media also serves the API (one origin behind the gateway).
     const parsed = new URL(url);
-    // The host that serves /media also serves the API (one origin behind the gateway). The API base is relative
-    // in the browser ("/api/v1") and internal on the server ("http://backend:8000/api/v1"), so only its path is
-    // used: the result must be identical in both, or hydration keeps the server's src.
-    const apiPath = new URL(API_BASE, "http://placeholder").pathname.replace(/\/$/, "");
-    if (parsed.search || !parsed.pathname.startsWith("/media/") || !/\.(png|jpe?g|webp)$/i.test(parsed.pathname)) return url;
-    const size = RESIZE_WIDTHS.find((option) => option >= width) ?? RESIZE_WIDTHS[RESIZE_WIDTHS.length - 1];
-    return `${parsed.origin}${apiPath}/img/${size}/${parsed.pathname.slice("/media/".length)}`;
+    const path = resizedPath(parsed.pathname, width, parsed.search);
+    return path ? `${parsed.origin}${path}` : url;
   } catch {
     return url;
   }
