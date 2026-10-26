@@ -174,7 +174,14 @@ function CategoryTile({ category, index }: { category: Category; index: number }
       {category.image_url ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- CMS media is served by the API host */}
-          <img className="category-tile__image" src={mediaUrl(category.image_url)} alt="" loading="lazy" />
+          <img
+            className="category-tile__image"
+            src={mediaUrl(category.image_url)}
+            srcSet={[640, 1080, 1600].map((width) => `${mediaUrl(category.image_url, width)} ${width}w`).join(", ")}
+            sizes="(max-width: 760px) 62vw, 34vw"
+            alt=""
+            loading="lazy"
+          />
           <span className="category-tile__wash" style={{ background: `linear-gradient(180deg,transparent 38%,${category.bg_hex}f2 100%)` }} />
         </>
       ) : fallbackArt}
@@ -194,7 +201,13 @@ export function JournalCard({ item, index }: { item: JournalCardData; index: num
       <div className="journal-card__art" style={{ background: item.bg_hex, color: item.text_hex }}>
         {item.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(item.image_url)} alt="" loading="lazy" />
+          <img
+            src={mediaUrl(item.image_url)}
+            srcSet={[640, 1080, 1600].map((width) => `${mediaUrl(item.image_url, width)} ${width}w`).join(", ")}
+            sizes="(max-width: 760px) 78vw, 34vw"
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <>
             <span>{pad(index + 1)}</span>

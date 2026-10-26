@@ -2674,3 +2674,39 @@ html { scroll-padding-top: calc(var(--sticky-offset) + 12px); }
   .mega-list__tile-art { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; }
   .mega-list__tile-art .mega-art__initial { font-size: 40px; }
 }
+
+/* ==========================================================================
+   Phones, part 4 (October 2026): a shorter home page. Categories, brands and journal stories become
+   rows that swipe sideways instead of one tall card after another; banner, offers and headings are tighter.
+   ========================================================================== */
+@media (max-width: 760px) {
+  .section { padding: 44px 16px; }
+  .section-head { margin-bottom: 22px; padding-bottom: 14px; }
+  .section-head h2 { font-size: 34px; }
+
+  .hero__copy { min-height: 0; padding: 40px 16px 32px; }
+  .hero__copy h1 { margin-bottom: 18px; }
+  .hero__copy > p:not(.eyebrow) { margin-bottom: 24px; }
+  .hero__proofs { margin-top: 24px; }
+  .hero__art { min-height: 380px; }
+
+  /* One row of category cards to swipe through (the chips at the top list them all too). */
+  section.category-editorial { min-height: 0; padding: 20px 16px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+  section.category-editorial::-webkit-scrollbar { display: none; }
+  section.category-editorial > .category-tile { flex: 0 0 62vw; height: 300px; min-height: 0; padding: 16px; border-radius: 10px; scroll-snap-align: start; }
+  section.category-editorial .category-tile h2 { margin-bottom: 10px; font-size: 34px; line-height: .9; }
+  section.category-editorial .category-tile p { margin-bottom: 6px; font-size: 11px; }
+  section.category-editorial .category-no { top: 14px; right: 14px; }
+
+  /* Brands and journal stories: the same sideways rows. */
+  .brand-strip .brand-grid, .journal-strip .journal-grid { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; background: transparent; }
+  .brand-strip .brand-grid::-webkit-scrollbar, .journal-strip .journal-grid::-webkit-scrollbar { display: none; }
+  .brand-strip .brand-tile { flex: 0 0 72vw; min-height: 240px; border-radius: 10px; scroll-snap-align: start; }
+  .journal-strip .journal-card { flex: 0 0 78vw; padding-bottom: 14px; scroll-snap-align: start; }
+  .journal-strip .journal-card__art { height: 220px; margin-bottom: 14px; border-radius: 10px; }
+  .journal-strip .journal-card > p, .journal-strip .journal-card > h3, .journal-strip .journal-arrow { margin-inline: 2px; }
+  .journal-strip .journal-card > h3 { min-height: 0; font-size: 21px; }
+
+  .offer-card { min-height: 0; padding: 24px 16px; }
+  .manifesto { padding-block: 44px; }
+}

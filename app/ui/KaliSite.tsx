@@ -10,11 +10,9 @@ import { useEmbedded } from "../lib/embed";
 import { applyTheme } from "../lib/prefs";
 import { labelledOption, optionLine } from "../lib/wear";
 import { useApi, useStore } from "../lib/store";
-import { AccountPage } from "./account";
 import { useAuthenticityEnabled, VERIFY_ROUTE } from "./authenticity";
 import { BrandsIndex, BrandStore } from "./brands";
 import { GiftCardsPage, LineArt, lineDetail, lineHref, VipPage } from "./gifting";
-import { RewardsPage } from "./rewards";
 import { AccountIcon, BagIcon, HeartIcon, HomeIcon, SearchIcon, ShopIcon } from "./icons";
 import { InboxBell } from "./inbox";
 import { Advisor } from "./advisor";
@@ -40,7 +38,6 @@ import {
 } from "./content";
 import { CreditPrompt } from "./minis";
 import { ShadePassport } from "./passport";
-import { TryOnPage } from "./tryon-page";
 import { CurrencySelect, LanguageSelect, PrefsPanel } from "./prefs";
 import { BrandMark, ChargedNote, FormMessage, Loading, shadeName, useHydrated } from "./shared";
 import { WhatsAppFooterLink } from "./whatsapp";
@@ -48,6 +45,11 @@ import { ConsentBanner } from "./consent";
 
 // The Skin Check (its page, the reading maths and its styles) loads only when someone opens /skin-check.
 const SkinCheckPage = dynamic(() => import("./skin-check"), { loading: () => <Loading /> });
+// Likewise the account area, rewards and the try-on page: most visitors never open them, so their code
+// stays out of the first download.
+const AccountPage = dynamic(() => import("./account").then((module) => module.AccountPage), { loading: () => <Loading /> });
+const RewardsPage = dynamic(() => import("./rewards").then((module) => module.RewardsPage), { loading: () => <Loading /> });
+const TryOnPage = dynamic(() => import("./tryon-page").then((module) => module.TryOnPage), { loading: () => <Loading /> });
 
 const PASSPORT_LINK: NavLink = { label: "Shade Passport", route: "/shade-passport" };
 

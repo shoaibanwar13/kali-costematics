@@ -41,12 +41,16 @@ export function artLabel(brand: Product["brand"]): string {
   return name.length > 10 ? name.split(/\s+/)[0] : name;
 }
 
+/** A product photo from the resizer: 480 px on phones (two cards a row), 828 px elsewhere. */
+const CARD_SIZES = "(max-width: 760px) 46vw, 25vw";
+const cardSrcSet = (image: string) => `${mediaUrl(image, 480)} 480w, ${mediaUrl(image, 828)} 828w`;
+
 export function ProductArt({ product, large = false }: { product: Pick<Product, "tone" | "shape" | "category" | "image_url" | "name"> & Pick<Partial<Product>, "brand">; large?: boolean }) {
   if (product.image_url) {
     return (
       <div className={`product-art product-art--photo ${large ? "product-art--large" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- media is served by the API host */}
-        <img src={mediaUrl(product.image_url, 828)} alt={product.name} loading="lazy" />
+        <img src={mediaUrl(product.image_url, 828)} srcSet={cardSrcSet(product.image_url)} sizes={CARD_SIZES} alt={product.name} loading="lazy" />
       </div>
     );
   }
@@ -179,14 +183,14 @@ export function ProductCard({ product }: { product: Product }) {
         {shadePhoto ? (
           <div className="product-art product-art--photo">
             {/* eslint-disable-next-line @next/next/no-img-element -- media is served by the API host */}
-            <img src={mediaUrl(shadePhoto, 828)} alt={`${product.name}, ${shown?.name ?? ""}`} loading="lazy" />
+            <img src={mediaUrl(shadePhoto, 828)} srcSet={cardSrcSet(shadePhoto)} sizes={CARD_SIZES} alt={`${product.name}, ${shown?.name ?? ""}`} loading="lazy" />
           </div>
         ) : (
           <ProductArt product={product} />
         )}
         {hoverPhoto && (
           // eslint-disable-next-line @next/next/no-img-element -- media is served by the API host
-          <img className="product-card__hover" src={mediaUrl(hoverPhoto, 828)} alt="" loading="lazy" aria-hidden="true" />
+          <img className="product-card__hover" src={mediaUrl(hoverPhoto, 828)} srcSet={cardSrcSet(hoverPhoto)} sizes={CARD_SIZES} alt="" loading="lazy" aria-hidden="true" />
         )}
         {!shadePhoto && interacted && shown?.shade_hex && <span className="product-card__smear" style={{ background: shown.shade_hex }} aria-hidden="true" />}
       </Link>
