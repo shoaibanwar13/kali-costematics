@@ -257,11 +257,12 @@ function discoverModel(data: MegaData, override: DiscoverOverride | undefined, {
     { ...STORY, label: t("nav_passport"), route: "/shade-passport", image: categoryImage("face") },
     // The Skin Check sits beside the Passport while the store has it switched on: the Skin category's image.
     ...(skinCheck ? [{ ...NOIR, label: t("nav_skin_check"), route: "/skin-check", image: categoryImage("skin") }] : []),
-    { ...POWDER, label: t("mega_refer"), route: "/rewards#refer", image: null },
-    { ...PLUM, label: t("mega_gift_cards"), route: "/gift-cards", image: null },
-    { ...LACQUER, label: label("Stores"), route: "/stores", image: null },
+    // These four have no picture in the store's content, so they use the site's own photos (public/discover).
+    { ...POWDER, label: t("mega_refer"), route: "/rewards#refer", image: "/discover/refer-a-friend.webp" },
+    { ...PLUM, label: t("mega_gift_cards"), route: "/gift-cards", image: "/discover/gift-cards.webp" },
+    { ...LACQUER, label: label("Stores"), route: "/stores", image: "/discover/stores.webp" },
     // The authenticity check, while the store prints codes on its products.
-    ...(authenticity ? [{ ...STORY, label: t("mega_verify"), route: VERIFY_ROUTE, image: null }] : []),
+    ...(authenticity ? [{ ...STORY, label: t("mega_verify"), route: VERIFY_ROUTE, image: "/discover/genuine-check.webp" }] : []),
   ];
   const offer = data.home?.offers[0];
   const offerRoute = offer?.target_route ?? "/collections/new";
@@ -302,8 +303,10 @@ function initial(name: string): string {
 /** `width`: the widest the picture is shown at (the phone menu's thumbnails ask for a small copy). */
 function Art({ image, name, width }: { image: string | null; name: string; width?: number }) {
   if (image) {
+    // A site path outside /media is one of the site's own files (public/), served as is.
+    const own = image.startsWith("/") && !image.startsWith("/media/");
     // eslint-disable-next-line @next/next/no-img-element -- CMS media is served by the API host
-    return <img src={mediaUrl(image, width)} alt="" loading="lazy" />;
+    return <img src={own ? image : mediaUrl(image, width)} alt="" loading="lazy" />;
   }
   return <span className="mega-art__initial">{initial(name)}</span>;
 }
