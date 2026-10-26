@@ -299,10 +299,11 @@ function initial(name: string): string {
 }
 
 /** A CMS image, or the name's initial on the tile's swatch. */
-function Art({ image, name }: { image: string | null; name: string }) {
+/** `width`: the widest the picture is shown at (the phone menu's thumbnails ask for a small copy). */
+function Art({ image, name, width }: { image: string | null; name: string; width?: number }) {
   if (image) {
     // eslint-disable-next-line @next/next/no-img-element -- CMS media is served by the API host
-    return <img src={mediaUrl(image)} alt="" loading="lazy" />;
+    return <img src={mediaUrl(image, width)} alt="" loading="lazy" />;
   }
   return <span className="mega-art__initial">{initial(name)}</span>;
 }
@@ -420,7 +421,7 @@ function DiscoverPanel({ model }: { model: DiscoverModel }) {
   );
 }
 
-/** The Shop panel as an expandable section of the mobile menu: the same links, without the images. */
+/** The Shop panel as an expandable section of the mobile menu: the same links, each category with a small picture. */
 function ShopList({ model, onNavigate }: { model: ShopModel; onNavigate: () => void }) {
   const { t } = useStore();
   return (
@@ -430,10 +431,14 @@ function ShopList({ model, onNavigate }: { model: ShopModel; onNavigate: () => v
         <div className="mega-list__group" key={column.key}>
           {column.route ? (
             <Link className="mega-list__head" href={column.route} onClick={onNavigate}>
+              <ListThumb image={column.image} name={column.title} swatch={column} />
               {column.title}
             </Link>
           ) : (
-            <p className="mega-list__head">{column.title}</p>
+            <p className="mega-list__head">
+              <ListThumb image={column.image} name={column.title} swatch={column} />
+              {column.title}
+            </p>
           )}
           {column.links.length > 0 && (
             <ul>
@@ -466,14 +471,30 @@ function ShopList({ model, onNavigate }: { model: ShopModel; onNavigate: () => v
   );
 }
 
-function DiscoverList({ model, onNavigate }: { model: DiscoverModel; onNavigate: () => void }) {
-  const links = [...model.tiles.map((tile) => ({ label: tile.label, route: tile.route })), ...model.promos.map((promo) => ({ label: promo.title, route: promo.route }))];
+/** A small square picture (or the brand initial) beside a name in the mobile menu. */
+function ListThumb({ image, name, swatch }: { image: string | null; name: string; swatch: Swatch }) {
   return (
-    <ul className="mega-list__plain">
+    <span className="mega-list__thumb" style={{ background: swatch.bg, color: swatch.fg }} aria-hidden="true">
+      <Art image={image} name={name} width={320} />
+    </span>
+  );
+}
+
+/** The Discover panel in the mobile menu: its tiles and promos as a two-column grid of pictures. */
+function DiscoverList({ model, onNavigate }: { model: DiscoverModel; onNavigate: () => void }) {
+  const links = [
+    ...model.tiles.map((tile) => ({ label: tile.label, route: tile.route, image: tile.image, bg: tile.bg, fg: tile.fg })),
+    ...model.promos.map((promo) => ({ label: promo.title, route: promo.route, image: promo.image, bg: promo.bg, fg: promo.fg })),
+  ];
+  return (
+    <ul className="mega-list__plain mega-list__tiles">
       {links.map((link) => (
         <li key={`${link.route}|${link.label}`}>
-          <Link href={link.route} onClick={onNavigate}>
-            {link.label}
+          <Link className="mega-list__tile" href={link.route} onClick={onNavigate}>
+            <span className="mega-list__tile-art" style={{ background: link.bg, color: link.fg }} aria-hidden="true">
+              <Art image={link.image} name={link.label} width={480} />
+            </span>
+            <span>{link.label}</span>
           </Link>
         </li>
       ))}

@@ -2588,7 +2588,8 @@ html { scroll-padding-top: calc(var(--sticky-offset) + 12px); }
    Phones, part 3 (October 2026): finding products. Two products per row, category chips, a bottom
    bar (Home, Shop, Search, Saved, Bag), recent searches, "Load more", and a filter bar that stays put.
    ========================================================================== */
-.category-chips { padding: 0 4vw 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Chips are a phone shortcut: on wider screens the menu and the filter sidebar already list every category. */
+.category-chips { padding: 0 4vw 18px; display: none; flex-wrap: wrap; gap: 8px; }
 .category-chip { min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; display: inline-flex; align-items: center; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; transition: border-color .2s, background .2s, color .2s; }
 .category-chip:hover { border-color: var(--ink); }
 .category-chip--on { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
@@ -2605,7 +2606,7 @@ html { scroll-padding-top: calc(var(--sticky-offset) + 12px); }
 
 @media (max-width: 760px) {
   /* Category chips: one row that scrolls sideways. */
-  .category-chips { padding: 0 16px 14px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .category-chips { padding: 0 16px 14px; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .category-chips::-webkit-scrollbar { display: none; }
   .category-chips--home { display: flex; padding-top: 12px; padding-bottom: 12px; }
   .category-chip { min-height: 44px; flex: none; }
@@ -2660,4 +2661,16 @@ html { scroll-padding-top: calc(var(--sticky-offset) + 12px); }
 
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav, .category-chip { transition: none; }
+}
+
+/* The phone menu's Shop and Discover sections with pictures, like the desktop panels. */
+@media (max-width: 760px) {
+  .main-nav .mega-list a.mega-list__head, .mega-list p.mega-list__head { display: flex; align-items: center; gap: 12px; }
+  .mega-list__thumb { position: relative; width: 48px; height: 48px; flex: none; overflow: hidden; border-radius: 8px; }
+  .mega-list__thumb img, .mega-list__tile-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .mega-list__thumb .mega-art__initial { font-size: 22px; }
+  .mega-list ul.mega-list__tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .main-nav .mega-list a.mega-list__tile { display: grid; gap: 8px; padding: 0; font-size: 14px; font-weight: 600; }
+  .mega-list__tile-art { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; }
+  .mega-list__tile-art .mega-art__initial { font-size: 40px; }
 }
